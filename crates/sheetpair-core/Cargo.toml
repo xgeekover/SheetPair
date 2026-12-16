@@ -1,0 +1,25 @@
+[package]
+name = "sheetpair-core"
+description = "Excel folder/sheet comparison engine (exact & order-insensitive)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "sheetpair_core"
+
+[[bin]]
+name = "sheetpair-cli"
+path = "src/bin/sheetpair-cli.rs"
+
+[dependencies]
+calamine = "0.40"
+rayon = "1.12"
+rust_xlsxwriter = "0.106"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

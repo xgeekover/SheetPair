@@ -1,0 +1,43 @@
+{
+  "name": "sheetpair",
+  "private": true,
+  "version": "1.0.0",
+  "description": "두 폴더의 엑셀 파일을 같은 이름끼리 시트별로 비교하는 오프라인 데스크탑 도구",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "gen:licenses": "node scripts/gen-licenses.mjs",
+    "samples": "cargo run -q --release -p sheetpair-core --example gen_samples -- samples",
+    "test": "cargo test -p sheetpair-core",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "tauri:build:lite": "tauri build --config src-tauri/tauri.lite.conf.json"
+  },
+  "dependencies": {
+    "@tanstack/react-virtual": "3.15.0",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
+    "lucide-react": "1.92.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.4"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "@tailwindcss/oxide"]
+  }
+}
