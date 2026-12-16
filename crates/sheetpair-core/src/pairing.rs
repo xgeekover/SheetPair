@@ -39,11 +39,10 @@ pub fn pair_folders(left: &Path, right: &Path, o: &PairingOptions) -> Result<Pai
             });
             let slot = if side_is_left { &mut pair.left } else { &mut pair.right };
             if let Some(existing) = slot {
-                warnings.push(format!(
-                    "{} 폴더에서 같은 이름으로 취급되는 파일이 여러 개입니다: '{}' 와 '{}' (앞의 파일만 비교)",
-                    root.display(),
-                    existing.path,
-                    entry.path
+                let (dir, a, b) = (root.display(), &existing.path, &entry.path);
+                warnings.push(crate::tx!(
+                    "{dir} 폴더에서 같은 이름으로 취급되는 파일이 여러 개입니다: '{a}' 와 '{b}' (앞의 파일만 비교)",
+                    "Several files in {dir} count as the same name: '{a}' and '{b}' (only the first is compared)"
                 ));
             } else {
                 *slot = Some(entry);
@@ -73,7 +72,10 @@ fn pair_key(rel: &str, o: &PairingOptions) -> String {
 
 fn scan(root: &Path, o: &PairingOptions) -> Result<Vec<Found>, CompareError> {
     if !root.is_dir() {
-        return Err(CompareError::folder(root, "폴더가 아니거나 존재하지 않습니다"));
+        return Err(CompareError::folder_text(
+            root,
+            crate::i18n::Text::new("폴더가 아니거나 존재하지 않습니다", "not a folder, or it does not exist"),
+        ));
     }
     let exts: Vec<String> = o.extensions.iter().map(|e| e.trim_start_matches('.').to_lowercase()).collect();
     let mut out = Vec::new();

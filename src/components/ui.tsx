@@ -2,6 +2,7 @@ import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { Status } from "../types";
 import { statusText } from "../store";
+import { useT } from "../i18n";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -172,6 +173,7 @@ export function Select<T extends string>({
 
 /** Chips input for column specs (header name, letter or #n). */
 export function TagInput({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
+  const { t: tr } = useT();
   const [draft, setDraft] = useState("");
   const add = (raw: string) => {
     const parts = raw
@@ -187,7 +189,7 @@ export function TagInput({ value, onChange, placeholder }: { value: string[]; on
       {value.map((t) => (
         <span key={t} className="inline-flex items-center gap-1 rounded bg-active px-1.5 py-0.5 text-xs text-fg">
           {t}
-          <button className="text-fg-3 hover:text-fg" onClick={() => onChange(value.filter((x) => x !== t))} aria-label={`${t} 삭제`}>
+          <button className="text-fg-3 hover:text-fg" onClick={() => onChange(value.filter((x) => x !== t))} aria-label={tr("{name} 삭제", { name: t })}>
             <X size={11} />
           </button>
         </span>
@@ -252,7 +254,8 @@ export function StatusDot({ status, className }: { status?: Status; className?: 
 }
 
 export function StatusBadge({ status, className }: { status?: Status; className?: string }) {
-  if (!status) return <span className={cx("rounded px-1.5 py-0.5 text-[11px] font-semibold text-fg-3", className)}>대기</span>;
+  const { t } = useT();
+  if (!status) return <span className={cx("rounded px-1.5 py-0.5 text-[11px] font-semibold text-fg-3", className)}>{t("대기")}</span>;
   const tone: Record<Status, string> = {
     same: "bg-ok-bg text-ok",
     different: "bg-bad-bg text-bad",

@@ -1,27 +1,37 @@
-//! Writes a run's results into an .xlsx report (요약 + 상세 시트).
+//! Writes a run's results into an .xlsx report (summary, per-sheet and detail sheets),
+//! in Korean or English.
 
 use std::path::Path;
 
 use rust_xlsxwriter::{Color, Format, FormatBorder, Workbook, Worksheet, XlsxError};
 
 use crate::error::CompareError;
+use crate::i18n::Lang;
 use crate::model::{FileResult, RunSummary, Status};
 use crate::options::CompareMode;
 
-pub fn status_label(s: Status) -> &'static str {
-    match s {
-        Status::Same => "일치",
-        Status::Different => "불일치",
-        Status::LeftOnly => "기준(A)에만 있음",
-        Status::RightOnly => "대상(B)에만 있음",
-        Status::Error => "오류",
+/// Picks the Korean or English variant of a fixed label.
+fn pick(lang: Lang, ko: &'static str, en: &'static str) -> &'static str {
+    match lang {
+        Lang::Ko => ko,
+        Lang::En => en,
     }
 }
 
-pub fn mode_label(m: CompareMode) -> &'static str {
+pub fn status_label(s: Status, lang: Lang) -> &'static str {
+    match s {
+        Status::Same => pick(lang, "일치", "Same"),
+        Status::Different => pick(lang, "불일치", "Different"),
+        Status::LeftOnly => pick(lang, "기준(A)에만 있음", "Only in base (A)"),
+        Status::RightOnly => pick(lang, "대상(B)에만 있음", "Only in target (B)"),
+        Status::Error => pick(lang, "오류", "Error"),
+    }
+}
+
+pub fn mode_label(m: CompareMode, lang: Lang) -> &'static str {
     match m {
-        CompareMode::Exact => "완전 동일",
-        CompareMode::Unordered => "순서 무관",
+        CompareMode::Exact => pick(lang, "완전 동일", "Exact match"),
+        CompareMode::Unordered => pick(lang, "순서 무관", "Ignore row order"),
     }
 }
 
@@ -31,6 +41,7 @@ pub struct ReportMeta<'a> {
     pub mode: CompareMode,
     pub generated_at: &'a str,
     pub app_version: &'a str,
+    pub lang: Lang,
 }
 
 pub fn write_report(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &RunSummary) -> Result<(), CompareError> {
@@ -38,6 +49,8 @@ pub fn write_report(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], 
 }
 
 fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &RunSummary) -> Result<(), XlsxError> {
+    let lang = meta.lang;
+    let l = |ko: &'static str, en: &'static str| pick(lang, ko, en);
     let mut wb = Workbook::new();
     let head = Format::new()
         .set_bold()
@@ -54,28 +67,32 @@ fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &R
         _ => &warn,
     };
 
-    // ── 요약
-    let ws = wb.add_worksheet().set_name("요약")?;
+    // ── Summary
+    let ws = wb.add_worksheet().set_name(l("요약", "Summary"))?;
     let info = [
-        ("생성 시각", meta.generated_at.to_string()),
-        ("프로그램 버전", meta.app_version.to_string()),
-        ("기준 폴더 (A)", meta.left_root.to_string()),
-        ("대상 폴더 (B)", meta.right_root.to_string()),
-        ("비교 모드", mode_label(meta.mode).to_string()),
-        (
-            "결과",
-            format!(
-                "파일 {} · 일치 {} · 불일치 {} · A만 {} · B만 {} · 오류 {} · {}ms",
-                summary.files, summary.same, summary.different, summary.left_only, summary.right_only, summary.errors, summary.elapsed_ms
-            ),
-        ),
+        (l("생성 시각", "Generated at"), meta.generated_at.to_string()),
+        (l("프로그램 버전", "App version"), meta.app_version.to_string()),
+        (l("기준 폴더 (A)", "Base folder (A)"), meta.left_root.to_string()),
+        (l("대상 폴더 (B)", "Target folder (B)"), meta.right_root.to_string()),
+        (l("비교 모드", "Compare mode"), mode_label(meta.mode, lang).to_string()),
+        (l("결과", "Result"), summary_line(summary, lang)),
     ];
     for (i, (k, v)) in info.iter().enumerate() {
         ws.write_with_format(i as u32, 0, *k, &bold)?;
         ws.write(i as u32, 1, v.as_str())?;
     }
     let top = info.len() as u32 + 1;
-    let cols = ["파일", "결과", "시트(전체)", "불일치 시트", "변경 행", "A에만 있는 행", "B에만 있는 행", "다른 셀", "비고"];
+    let cols = [
+        l("파일", "File"),
+        l("결과", "Result"),
+        l("시트(전체)", "Sheets"),
+        l("불일치 시트", "Different sheets"),
+        l("변경 행", "Changed rows"),
+        l("A에만 있는 행", "Rows only in A"),
+        l("B에만 있는 행", "Rows only in B"),
+        l("다른 셀", "Different cells"),
+        l("비고", "Note"),
+    ];
     header(ws, top, &cols, &head)?;
     for (n, r) in results.iter().enumerate() {
         let row = top + 1 + n as u32;
@@ -84,15 +101,19 @@ fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &R
             (a.0 + s.stats.modified_rows, a.1 + s.stats.left_only_rows, a.2 + s.stats.right_only_rows, a.3 + s.stats.cell_diffs)
         });
         ws.write(row, 0, r.name.as_str())?;
-        ws.write_with_format(row, 1, status_label(r.status), fmt_for(r.status))?;
+        ws.write_with_format(row, 1, status_label(r.status, lang), fmt_for(r.status))?;
         ws.write(row, 2, r.sheets.len() as u32)?;
         ws.write(row, 3, diff_sheets as u32)?;
         ws.write(row, 4, m as u32)?;
         ws.write(row, 5, lo as u32)?;
         ws.write(row, 6, ro as u32)?;
         ws.write(row, 7, cd as u32)?;
-        let note = r.error.clone().unwrap_or_else(|| if r.identical_bytes { "파일 바이트 동일".into() } else { String::new() });
-        ws.write(row, 8, note.as_str())?;
+        let note = match &r.error {
+            Some(e) => e.get(lang),
+            None if r.identical_bytes => l("파일 바이트 동일", "Byte-identical files"),
+            None => "",
+        };
+        ws.write(row, 8, note)?;
     }
     ws.set_column_width(0, 40)?;
     ws.set_column_width(1, 16)?;
@@ -100,9 +121,26 @@ fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &R
     ws.autofilter(top, 0, top + results.len() as u32, cols.len() as u16 - 1)?;
     ws.set_freeze_panes(top + 1, 0)?;
 
-    // ── 시트별
-    let ws = wb.add_worksheet().set_name("시트별")?;
-    let cols = ["파일", "시트(A)", "시트(B)", "결과", "A 행", "B 행", "A 열", "B 열", "일치 행", "변경 행", "A에만", "B에만", "헤더 차이", "다른 셀", "생략됨", "경고"];
+    // ── Per sheet
+    let ws = wb.add_worksheet().set_name(l("시트별", "Sheets"))?;
+    let cols = [
+        l("파일", "File"),
+        l("시트(A)", "Sheet (A)"),
+        l("시트(B)", "Sheet (B)"),
+        l("결과", "Result"),
+        l("A 행", "Rows A"),
+        l("B 행", "Rows B"),
+        l("A 열", "Cols A"),
+        l("B 열", "Cols B"),
+        l("일치 행", "Matched rows"),
+        l("변경 행", "Changed rows"),
+        l("A에만", "Only in A"),
+        l("B에만", "Only in B"),
+        l("헤더 차이", "Header diffs"),
+        l("다른 셀", "Different cells"),
+        l("생략됨", "Truncated"),
+        l("경고", "Warnings"),
+    ];
     header(ws, 0, &cols, &head)?;
     let mut row = 1u32;
     for r in results {
@@ -111,16 +149,22 @@ fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &R
             ws.write(row, 0, r.name.as_str())?;
             ws.write(row, 1, if s.status == Status::RightOnly { "" } else { s.name.as_str() })?;
             ws.write(row, 2, s.right_name.as_deref().unwrap_or(if s.status == Status::LeftOnly { "" } else { s.name.as_str() }))?;
-            ws.write_with_format(row, 3, status_label(s.status), fmt_for(s.status))?;
+            ws.write_with_format(row, 3, status_label(s.status, lang), fmt_for(s.status))?;
             for (c, v) in [st.left_rows, st.right_rows, st.left_cols, st.right_cols, st.matched_rows, st.modified_rows, st.left_only_rows, st.right_only_rows, st.header_diffs, st.cell_diffs]
                 .into_iter()
                 .enumerate()
             {
                 ws.write(row, 4 + c as u16, v as u32)?;
             }
-            ws.write(row, 14, if s.truncated { "예" } else { "" })?;
-            let mut w = s.warnings.clone();
-            w.extend(s.column_issues.iter().map(|c| format!("{} 쪽에만 있는 컬럼: {}", if c.side == crate::model::Side::Left { "A" } else { "B" }, c.name)));
+            ws.write(row, 14, if s.truncated { l("예", "Yes") } else { "" })?;
+            let mut w: Vec<String> = s.warnings.iter().map(|x| x.get(lang).to_string()).collect();
+            w.extend(s.column_issues.iter().map(|c| {
+                let side = if c.side == crate::model::Side::Left { "A" } else { "B" };
+                match lang {
+                    Lang::Ko => format!("{side} 쪽에만 있는 컬럼: {}", c.name),
+                    Lang::En => format!("Column only in {side}: {}", c.name),
+                }
+            }));
             ws.write(row, 15, w.join(" / ").as_str())?;
             row += 1;
         }
@@ -132,9 +176,19 @@ fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &R
     }
     ws.set_freeze_panes(1, 0)?;
 
-    // ── 상세
-    let ws = wb.add_worksheet().set_name("상세")?;
-    let cols = ["파일", "시트", "구분", "A 행", "B 행", "열", "컬럼명", "A 값", "B 값"];
+    // ── Detail
+    let ws = wb.add_worksheet().set_name(l("상세", "Details"))?;
+    let cols = [
+        l("파일", "File"),
+        l("시트", "Sheet"),
+        l("구분", "Kind"),
+        l("A 행", "Row A"),
+        l("B 행", "Row B"),
+        l("열", "Column"),
+        l("컬럼명", "Column name"),
+        l("A 값", "Value A"),
+        l("B 값", "Value B"),
+    ];
     header(ws, 0, &cols, &head)?;
     let mut row = 1u32;
     const MAX_ROWS: u32 = 1_000_000;
@@ -160,7 +214,7 @@ fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &R
                 row += 1;
                 Ok(true)
             };
-            for (kind, list) in [("헤더 차이", &s.header_diffs), ("값 변경", &s.modified_rows)] {
+            for (kind, list) in [(l("헤더 차이", "Header diff"), &s.header_diffs), (l("값 변경", "Changed value"), &s.modified_rows)] {
                 for d in list {
                     for c in &d.cells {
                         if !put(kind, Some(d.left_row), Some(d.right_row), &c.col_letter, c.column_name.as_deref().unwrap_or(""), &c.left.text, &c.right.text)? {
@@ -171,13 +225,13 @@ fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &R
             }
             for rr in &s.left_only_rows {
                 let joined = rr.values.iter().map(|v| v.text.as_str()).collect::<Vec<_>>().join(" | ");
-                if !put("A에만 있는 행", Some(rr.row), None, "", "", &joined, "")? {
+                if !put(l("A에만 있는 행", "Row only in A"), Some(rr.row), None, "", "", &joined, "")? {
                     break 'outer;
                 }
             }
             for rr in &s.right_only_rows {
                 let joined = rr.values.iter().map(|v| v.text.as_str()).collect::<Vec<_>>().join(" | ");
-                if !put("B에만 있는 행", None, Some(rr.row), "", "", "", &joined)? {
+                if !put(l("B에만 있는 행", "Row only in B"), None, Some(rr.row), "", "", "", &joined)? {
                     break 'outer;
                 }
             }
@@ -192,6 +246,18 @@ fn build(path: &Path, meta: &ReportMeta<'_>, results: &[FileResult], summary: &R
     ws.set_freeze_panes(1, 0)?;
 
     wb.save(path)
+}
+
+/// One-line run summary, shared by the report and the CLI.
+pub fn summary_line(s: &RunSummary, lang: Lang) -> String {
+    let (f, sa, d, lo, ro, e, ms) = (s.files, s.same, s.different, s.left_only, s.right_only, s.errors, s.elapsed_ms);
+    match lang {
+        Lang::Ko => format!("파일 {f} · 일치 {sa} · 불일치 {d} · A만 {lo} · B만 {ro} · 오류 {e} · {ms}ms"),
+        Lang::En => {
+            let (fs, es) = (if f == 1 { "file" } else { "files" }, if e == 1 { "error" } else { "errors" });
+            format!("{f} {fs} · {sa} same · {d} different · {lo} only in A · {ro} only in B · {e} {es} · {ms}ms")
+        }
+    }
 }
 
 fn header(ws: &mut Worksheet, row: u32, cols: &[&str], f: &Format) -> Result<(), XlsxError> {

@@ -2,6 +2,7 @@ import { FolderTree, History, Info, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useApp } from "../store";
 import { cx } from "./ui";
+import { useT } from "../i18n";
 
 function RailItem({ active, icon, label, onClick }: { active: boolean; icon: ReactNode; label: string; onClick: () => void }) {
   return (
@@ -24,18 +25,19 @@ export function IconRail() {
   const setRail = useApp((s) => s.setRail);
   const activeTab = useApp((s) => s.activeTab);
   const openTab = useApp((s) => s.openTab);
+  const { t } = useT();
   return (
     <nav className="flex w-[72px] shrink-0 flex-col gap-1 bg-panel p-1.5">
-      <RailItem active={rail === "files"} icon={<FolderTree size={18} />} label="파일" onClick={() => setRail("files")} />
-      <RailItem active={rail === "history"} icon={<History size={18} />} label="기록" onClick={() => setRail("history")} />
+      <RailItem active={rail === "files"} icon={<FolderTree size={18} />} label={t("파일")} onClick={() => setRail("files")} />
+      <RailItem active={rail === "history"} icon={<History size={18} />} label={t("기록")} onClick={() => setRail("history")} />
       <div className="mt-auto flex flex-col gap-1">
         <RailItem
           active={activeTab === "settings"}
           icon={<Settings size={18} />}
-          label="설정"
+          label={t("설정")}
           onClick={() => openTab({ id: "settings", kind: "settings", title: "설정" })}
         />
-        <RailItem active={activeTab === "about"} icon={<Info size={18} />} label="정보" onClick={() => openTab({ id: "about", kind: "about", title: "정보" })} />
+        <RailItem active={activeTab === "about"} icon={<Info size={18} />} label={t("정보")} onClick={() => openTab({ id: "about", kind: "about", title: "정보" })} />
       </div>
     </nav>
   );

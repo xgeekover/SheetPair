@@ -7,6 +7,7 @@ import type {
   CompareOptions,
   FileResult,
   HistoryEntry,
+  Localized,
   PairingOptions,
   PairingResult,
   RunSummary,
@@ -27,7 +28,8 @@ export const api = {
     invoke<number>("start_compare", { left, right, options, pairing, runId }),
   cancelCompare: () => invoke<void>("cancel_compare"),
   compareOne: (key: string, options: CompareOptions) => invoke<FileResult>("compare_one", { key, options }),
-  exportReport: (path: string, generatedAt: string) => invoke<void>("export_report", { path, generatedAt }),
+  exportReport: (path: string, generatedAt: string, lang: "ko" | "en") =>
+    invoke<void>("export_report", { path, generatedAt, lang }),
   openFile: (path: string) => invoke<void>("open_file", { path }),
   revealFile: (path: string) => invoke<void>("reveal_file", { path }),
   appInfo: () => invoke<AppInfo>("app_info"),
@@ -46,7 +48,7 @@ export interface DoneEvent {
   runId: number;
   summary: RunSummary;
   cancelled: boolean;
-  error: string | null;
+  error: Localized | null;
 }
 
 export async function listenRun(handlers: {
@@ -62,8 +64,13 @@ export async function listenRun(handlers: {
   return () => un.forEach((u) => u());
 }
 
-export function errorText(e: unknown): string {
+/** Error text for display. Backend errors arrive as `{ ko, en }`. */
+export function errorText(e: unknown, lang: "ko" | "en" = "ko"): string {
   if (typeof e === "string") return e;
+  if (e && typeof e === "object" && "ko" in e && "en" in e) {
+    const l = e as Localized;
+    return l[lang] || l.ko;
+  }
   if (e instanceof Error) return e.message;
   try {
     return JSON.stringify(e);

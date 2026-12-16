@@ -1,10 +1,12 @@
 import { create } from "zustand";
 import { api, errorText, listenRun } from "./api";
+import { currentLang, tr } from "./i18n";
 import type {
   AppSettings,
   CompareOptions,
   FileResult,
   HistoryEntry,
+  Localized,
   PairingOptions,
   PairingResult,
   RunSummary,
@@ -15,6 +17,7 @@ export type TabKind = "compare" | "file" | "settings" | "about";
 export interface Tab {
   id: string;
   kind: TabKind;
+  /** Korean source text for fixed tabs (translated at render); file name for file tabs. */
   title: string;
   fileKey?: string;
 }
@@ -29,7 +32,8 @@ export interface RunState {
   total: number;
   startedAt: number;
   summary: RunSummary | null;
-  error: string | null;
+  /** Engine errors arrive as `{ ko, en }` so they follow a language switch. */
+  error: Localized | string | null;
   /** Options the results were produced with (re-compare uses them). */
   options: CompareOptions | null;
 }
@@ -70,6 +74,8 @@ interface AppState {
   resetRunOptions: () => void;
   saveSettings: (s: AppSettings) => Promise<boolean>;
   replaceSettings: (s: AppSettings) => void;
+  /** Apply and persist UI-only preferences (theme, language) at once, keeping per-run overrides. */
+  applyUi: (patch: Partial<AppSettings["ui"]>) => Promise<boolean>;
   start: () => Promise<void>;
   cancel: () => Promise<void>;
   recompare: (key: string) => Promise<void>;
@@ -100,6 +106,7 @@ const idleRun: RunState = {
 
 let toastSeq = 0;
 let runSeq = 0;
+let uiSeq = 0;
 const clone = <T,>(v: T): T => structuredClone(v);
 
 export const useApp = create<AppState>((set, get) => ({
@@ -143,13 +150,19 @@ export const useApp = create<AppState>((set, get) => ({
         if (e.runId !== get().run.runId) return;
         const phase = e.error ? "error" : e.cancelled ? "cancelled" : "done";
         set((s) => ({ run: { ...s.run, phase, summary: e.summary, error: e.error } }));
-        if (e.error) get().toast("error", e.error);
-        else if (e.cancelled) get().toast("info", "비교를 취소했습니다");
+        if (e.error) get().toast("error", e.error[currentLang()] || e.error.ko);
+        else if (e.cancelled) get().toast("info", tr("비교를 취소했습니다"));
         else {
           const sm = e.summary;
           get().toast(
             sm.same === sm.files ? "ok" : "info",
-            `비교 완료: 파일 ${sm.files}개 중 일치 ${sm.same}, 불일치 ${sm.different}, 한쪽만 ${sm.leftOnly + sm.rightOnly}, 오류 ${sm.errors}`,
+            tr("비교 완료: 파일 {files}개 중 일치 {same}, 불일치 {different}, 한쪽만 {oneSide}, 오류 {errors}", {
+              files: sm.files,
+              same: sm.same,
+              different: sm.different,
+              oneSide: sm.leftOnly + sm.rightOnly,
+              errors: sm.errors,
+            }),
           );
           if (get().settings?.ui.openFirstDiff) {
             const first = get().pairing?.pairs.find((p) => get().results[p.key]?.status === "different");
@@ -171,7 +184,7 @@ export const useApp = create<AppState>((set, get) => ({
         ready: true,
       });
     } catch (e) {
-      get().toast("error", `설정을 불러오지 못했습니다: ${errorText(e)}`);
+      get().toast("error", tr("설정을 불러오지 못했습니다: {error}", { error: errorText(e, currentLang()) }));
       set({ ready: true });
     }
   },
@@ -192,18 +205,36 @@ export const useApp = create<AppState>((set, get) => ({
       get().replaceSettings(saved);
       return true;
     } catch (e) {
-      get().toast("error", `설정 저장 실패: ${errorText(e)}`);
+      get().toast("error", tr("설정 저장 실패: {error}", { error: errorText(e, currentLang()) }));
       return false;
     }
   },
   /** New settings become the defaults for the next run as well. */
   replaceSettings: (saved) => set({ settings: saved, runCompare: clone(saved.compare), runPairing: clone(saved.pairing) }),
 
+  applyUi: async (patch) => {
+    const prev = get().settings;
+    if (!prev) return false;
+    const next: AppSettings = { ...prev, ui: { ...prev.ui, ...patch } };
+    const seq = ++uiSeq;
+    set({ settings: next }); // re-renders immediately: no restart needed
+    try {
+      const saved = await api.saveSettings(next);
+      // A newer change may have been made while this one was saving; keep the newest.
+      if (seq === uiSeq) set({ settings: saved });
+      return true;
+    } catch (e) {
+      if (seq === uiSeq) set({ settings: prev });
+      get().toast("error", tr("설정 저장 실패: {error}", { error: errorText(e, currentLang()) }));
+      return false;
+    }
+  },
+
   start: async () => {
     const { leftDir, rightDir, runCompare, runPairing, settings, run } = get();
     if (run.phase === "running" || run.phase === "scanning") return;
     if (!leftDir.trim() || !rightDir.trim()) {
-      get().toast("error", "기준(A) 폴더와 대상(B) 폴더를 모두 선택하세요");
+      get().toast("error", tr("기준(A) 폴더와 대상(B) 폴더를 모두 선택하세요"));
       return;
     }
     if (!runCompare || !runPairing) return;
@@ -220,8 +251,8 @@ export const useApp = create<AppState>((set, get) => ({
       // runId is set before invoking: the backend may emit events before invoke resolves.
       await api.startCompare(leftDir.trim(), rightDir.trim(), runCompare, runPairing, get().run.runId);
     } catch (e) {
-      set((s) => ({ run: { ...s.run, phase: "error", error: errorText(e) } }));
-      get().toast("error", errorText(e));
+      set((s) => ({ run: { ...s.run, phase: "error", error: asLocalized(e) } }));
+      get().toast("error", errorText(e, currentLang()));
       return;
     }
     if (settings?.ui.rememberFolders && (settings.ui.lastLeft !== leftDir || settings.ui.lastRight !== rightDir)) {
@@ -241,9 +272,9 @@ export const useApp = create<AppState>((set, get) => ({
     try {
       const r = await api.compareOne(key, opts);
       set((s) => ({ results: { ...s.results, [key]: r } }));
-      get().toast("ok", `${r.name} 다시 비교: ${statusText(r.status)}`);
+      get().toast("ok", tr("{name} 다시 비교: {status}", { name: r.name, status: statusText(r.status) }));
     } catch (e) {
-      get().toast("error", errorText(e));
+      get().toast("error", errorText(e, currentLang()));
     }
   },
 
@@ -285,19 +316,22 @@ export const useApp = create<AppState>((set, get) => ({
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));
 
+const STATUS_TEXT: Record<Status, string> = {
+  same: "일치",
+  different: "불일치",
+  leftOnly: "A에만 있음",
+  rightOnly: "B에만 있음",
+  error: "오류",
+};
+
+/** Status label in the current language. Components should call it during render (useT re-renders them). */
 export function statusText(s: Status): string {
-  switch (s) {
-    case "same":
-      return "일치";
-    case "different":
-      return "불일치";
-    case "leftOnly":
-      return "A에만 있음";
-    case "rightOnly":
-      return "B에만 있음";
-    case "error":
-      return "오류";
-  }
+  return tr(STATUS_TEXT[s]);
+}
+
+function asLocalized(e: unknown): Localized | string {
+  if (e && typeof e === "object" && "ko" in e && "en" in e) return e as Localized;
+  return errorText(e);
 }
 
 export function matchesFilter(status: Status | undefined, f: FileFilter): boolean {

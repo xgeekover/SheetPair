@@ -90,7 +90,7 @@ pub fn compare_file(pair: &FilePair, o: &CompareOptions) -> FileResult {
                     }
                     (Err(e), _) | (_, Err(e)) => {
                         res.status = Status::Error;
-                        res.error = Some(e.to_string());
+                        res.error = Some(e.text());
                     }
                 }
             }
@@ -191,7 +191,7 @@ struct Plan {
     cols: Vec<ColPlan>,
     key_idx: Vec<usize>,
     issues: Vec<ColumnIssue>,
-    warnings: Vec<String>,
+    warnings: Vec<crate::i18n::Text>,
 }
 
 fn build_plan(l: &SheetData, r: &SheetData, o: &CompareOptions) -> Plan {
@@ -246,7 +246,7 @@ fn build_plan(l: &SheetData, r: &SheetData, o: &CompareOptions) -> Plan {
     for spec in &o.ignore_columns {
         let (a, b) = (resolve_spec(spec, &lh), resolve_spec(spec, &rh));
         if a.is_none() && b.is_none() {
-            warnings.push(format!("제외 컬럼 '{spec}' 을(를) 찾지 못했습니다"));
+            warnings.push(crate::tx!("제외 컬럼 '{spec}' 을(를) 찾지 못했습니다", "Ignored column '{spec}' was not found"));
         }
         ignore_l.extend(a);
         ignore_r.extend(b);
@@ -259,7 +259,7 @@ fn build_plan(l: &SheetData, r: &SheetData, o: &CompareOptions) -> Plan {
         let li = resolve_spec(spec, &lh);
         match li.and_then(|li| cols.iter().position(|c| c.l == Some(li))) {
             Some(p) => key_idx.push(p),
-            None => warnings.push(format!("키 컬럼 '{spec}' 을(를) 찾지 못했습니다")),
+            None => warnings.push(crate::tx!("키 컬럼 '{spec}' 을(를) 찾지 못했습니다", "Key column '{spec}' was not found")),
         }
     }
     Plan { cols, key_idx, issues, warnings }

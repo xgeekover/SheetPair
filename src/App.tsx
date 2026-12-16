@@ -11,6 +11,7 @@ import { FileView } from "./components/FileView";
 import { SettingsView } from "./components/SettingsView";
 import { AboutView } from "./components/AboutView";
 import { cx } from "./components/ui";
+import { useT } from "./i18n";
 
 export default function App() {
   const ready = useApp((s) => s.ready);
@@ -18,10 +19,15 @@ export default function App() {
   const systemDark = useApp((s) => s.systemDark);
   const tabs = useApp((s) => s.tabs);
   const activeTab = useApp((s) => s.activeTab);
+  const { t, lang } = useT();
 
   useEffect(() => {
     void useApp.getState().init();
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   useEffect(() => {
     const eff = theme === "system" ? (systemDark ? "dark" : "light") : theme;
@@ -72,7 +78,7 @@ export default function App() {
           <TabBar />
           <div className="min-h-0 flex-1">
             {!ready ? (
-              <div className="flex h-full items-center justify-center text-fg-3">불러오는 중…</div>
+              <div className="flex h-full items-center justify-center text-fg-3">{t("불러오는 중…")}</div>
             ) : active.kind === "compare" ? (
               <CompareView />
             ) : active.kind === "file" && active.fileKey ? (
@@ -94,6 +100,7 @@ export default function App() {
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
   const dismiss = useApp((s) => s.dismiss);
+  const { t: tt } = useT();
   return (
     <div className="pointer-events-none fixed right-4 bottom-10 z-50 flex w-[380px] flex-col gap-2">
       {toasts.map((t) => (
@@ -112,7 +119,7 @@ function Toasts() {
             <Info size={16} className="mt-0.5 shrink-0 text-info" />
           )}
           <div className="selectable min-w-0 flex-1 leading-snug break-words">{t.text}</div>
-          <button className="text-fg-3 hover:text-fg" onClick={() => dismiss(t.id)} aria-label="닫기">
+          <button className="text-fg-3 hover:text-fg" onClick={() => dismiss(t.id)} aria-label={tt("닫기")}>
             <X size={14} />
           </button>
         </div>

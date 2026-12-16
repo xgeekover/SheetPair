@@ -18,6 +18,7 @@ import { isRunning, matchesFilter, pairStatus, useApp } from "../store";
 import type { CompareMode, FileResult, PairingOptions } from "../types";
 import { fmtMs, fmtNum, modKey } from "../lib/format";
 import { CompareRulesForm, NormalizeForm, PairingForm } from "./OptionForms";
+import { useT } from "../i18n";
 import { Button, cx, EmptyState, Kbd, StatusBadge, SubTabs } from "./ui";
 
 const MODE_META: Record<CompareMode, { label: string; short: string; tone: string; desc: string }> = {
@@ -26,6 +27,7 @@ const MODE_META: Record<CompareMode, { label: string; short: string; tone: strin
 };
 
 export function CompareView() {
+  const { t } = useT();
   const [topH, setTopH] = useState(300);
   const dragging = useRef(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -61,7 +63,7 @@ export function CompareView() {
             document.body.style.cursor = "row-resize";
           }}
           className="group flex h-2 shrink-0 cursor-row-resize items-center justify-center border-y border-line bg-panel"
-          title="드래그해서 크기 조절"
+          title={t("드래그해서 크기 조절")}
         >
           <div className="h-[3px] w-10 rounded-full bg-line-strong group-hover:bg-accent" />
         </div>
@@ -76,6 +78,7 @@ export function CompareView() {
 // ───────────────────────────── request bar ─────────────────────────────
 
 function ModePicker() {
+  const { t, lang } = useT();
   const runCompare = useApp((s) => s.runCompare);
   const setRunCompare = useApp((s) => s.setRunCompare);
   const [openMenu, setOpenMenu] = useState(false);
@@ -91,10 +94,10 @@ function ModePicker() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpenMenu((x) => !x)}
-        className="flex h-9 w-[132px] items-center justify-between rounded-l-md border border-line-strong bg-panel px-3 text-[13px] font-bold hover:bg-hover"
-        title={m.desc}
+        className={cx("flex h-9 items-center justify-between rounded-l-md border border-line-strong bg-panel px-3 text-[13px] font-bold hover:bg-hover", lang === "en" ? "w-[164px]" : "w-[132px]")}
+        title={t(m.desc)}
       >
-        <span className={m.tone}>{m.label}</span>
+        <span className={m.tone}>{t(m.label)}</span>
         <ChevronDown size={14} className="text-fg-3" />
       </button>
       {openMenu && (
@@ -109,10 +112,10 @@ function ModePicker() {
               className={cx("block w-full px-3 py-2.5 text-left hover:bg-hover", runCompare.mode === k && "bg-active")}
             >
               <div className="flex items-center gap-2">
-                <span className={cx("text-[13px] font-bold", MODE_META[k].tone)}>{MODE_META[k].label}</span>
+                <span className={cx("text-[13px] font-bold", MODE_META[k].tone)}>{t(MODE_META[k].label)}</span>
                 <span className="font-mono text-[10px] text-fg-3">{MODE_META[k].short}</span>
               </div>
-              <div className="mt-0.5 text-xs text-fg-2">{MODE_META[k].desc}</div>
+              <div className="mt-0.5 text-xs text-fg-2">{t(MODE_META[k].desc)}</div>
             </button>
           ))}
         </div>
@@ -122,11 +125,12 @@ function ModePicker() {
 }
 
 function FolderInput({ side, dropActive }: { side: "left" | "right"; dropActive: boolean }) {
+  const { t } = useT();
   const value = useApp((s) => (side === "left" ? s.leftDir : s.rightDir));
   const setDirs = useApp((s) => s.setDirs);
   const set = (v: string) => (side === "left" ? setDirs(v, undefined) : setDirs(undefined, v));
   const browse = async () => {
-    const picked = await open({ directory: true, multiple: false, defaultPath: value || undefined, title: side === "left" ? "기준(A) 폴더 선택" : "대상(B) 폴더 선택" });
+    const picked = await open({ directory: true, multiple: false, defaultPath: value || undefined, title: side === "left" ? t("기준(A) 폴더 선택") : t("대상(B) 폴더 선택") });
     if (typeof picked === "string") set(picked);
   };
   return (
@@ -146,10 +150,10 @@ function FolderInput({ side, dropActive }: { side: "left" | "right"; dropActive:
         onChange={(e) => set(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && void useApp.getState().start()}
         spellCheck={false}
-        placeholder={side === "left" ? "기준 폴더 경로 (또는 여기로 폴더를 끌어다 놓기)" : "대상 폴더 경로"}
+        placeholder={side === "left" ? t("기준 폴더 경로 (또는 여기로 폴더를 끌어다 놓기)") : t("대상 폴더 경로")}
         className="h-full min-w-0 flex-1 bg-transparent px-2 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-3 focus:outline-none"
       />
-      <button onClick={browse} className="flex h-full items-center gap-1 px-2.5 text-xs text-fg-2 hover:bg-hover hover:text-fg" title="폴더 찾아보기">
+      <button onClick={browse} className="flex h-full items-center gap-1 px-2.5 text-xs text-fg-2 hover:bg-hover hover:text-fg" title={t("폴더 찾아보기")}>
         <FolderOpen size={14} />
       </button>
     </div>
@@ -157,6 +161,7 @@ function FolderInput({ side, dropActive }: { side: "left" | "right"; dropActive:
 }
 
 function RequestBar() {
+  const { t } = useT();
   const run = useApp((s) => s.run);
   const start = useApp((s) => s.start);
   const cancel = useApp((s) => s.cancel);
@@ -196,26 +201,26 @@ function RequestBar() {
   return (
     <div className="border-b border-line px-4 pt-3 pb-3">
       <div className="mb-2 flex items-center gap-2 text-xs text-fg-2">
-        <span className="font-semibold text-fg">폴더 비교</span>
+        <span className="font-semibold text-fg">{t("폴더 비교")}</span>
         <span className="text-fg-3">/</span>
-        <span>같은 이름의 엑셀 파일을 짝지어 시트별로 비교합니다</span>
+        <span>{t("같은 이름의 엑셀 파일을 짝지어 시트별로 비교합니다")}</span>
       </div>
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center">
           <ModePicker />
           <FolderInput side="left" dropActive={dropSide === "left"} />
-          <button onClick={swap} className="flex h-9 w-9 shrink-0 items-center justify-center border-y border-line-strong bg-panel text-fg-2 hover:bg-hover hover:text-fg" title="A ↔ B 바꾸기">
+          <button onClick={swap} className="flex h-9 w-9 shrink-0 items-center justify-center border-y border-line-strong bg-panel text-fg-2 hover:bg-hover hover:text-fg" title={t("A ↔ B 바꾸기")}>
             <ArrowLeftRight size={14} />
           </button>
           <FolderInput side="right" dropActive={dropSide === "right"} />
         </div>
         {busy ? (
           <Button variant="danger" size="lg" className="h-9 w-[112px]" onClick={() => void cancel()} icon={<Square size={13} />}>
-            취소
+            {t("취소")}
           </Button>
         ) : (
           <Button variant="primary" size="lg" className="h-9 w-[112px]" onClick={() => void start()} icon={<Play size={14} />} title={`${modKey}+Enter`}>
-            비교 실행
+            {t("비교 실행")}
           </Button>
         )}
       </div>
@@ -235,6 +240,7 @@ function diffCount(a: unknown, b: unknown): number {
 }
 
 function RunOptions() {
+  const { t } = useT();
   const [tab, setTab] = useState<"rules" | "normalize" | "pairing">("rules");
   const settings = useApp((s) => s.settings);
   const runCompare = useApp((s) => s.runCompare);
@@ -257,30 +263,30 @@ function RunOptions() {
         value={tab}
         onChange={setTab}
         items={[
-          { value: "rules", label: "비교 규칙", count: nRules || undefined, tone: "warn" },
-          { value: "normalize", label: "값 정규화", count: nNorm || undefined, tone: "warn" },
-          { value: "pairing", label: "파일 매칭", count: nPair || undefined, tone: "warn" },
+          { value: "rules", label: t("비교 규칙"), count: nRules || undefined, tone: "warn" },
+          { value: "normalize", label: t("값 정규화"), count: nNorm || undefined, tone: "warn" },
+          { value: "pairing", label: t("파일 매칭"), count: nPair || undefined, tone: "warn" },
         ]}
         right={
           dirty ? (
             <>
-              <span className="mr-1 text-[11px] text-warn">이번 실행만 기본 설정과 다름</span>
+              <span className="mr-1 text-[11px] text-warn">{t("이번 실행만 기본 설정과 다름")}</span>
               <Button size="sm" variant="ghost" icon={<RotateCcw size={12} />} onClick={reset}>
-                기본값으로
+                {t("기본값으로")}
               </Button>
               <Button
                 size="sm"
                 icon={<Save size={12} />}
                 onClick={async () => {
                   const ok = await saveSettings({ ...settings, compare: runCompare, pairing: runPairing });
-                  if (ok) toast("ok", "현재 옵션을 기본 설정으로 저장했습니다");
+                  if (ok) toast("ok", t("현재 옵션을 기본 설정으로 저장했습니다"));
                 }}
               >
-                기본값으로 저장
+                {t("기본값으로 저장")}
               </Button>
             </>
           ) : (
-            <span className="text-[11px] text-fg-3">설정의 기본값 사용 중</span>
+            <span className="text-[11px] text-fg-3">{t("설정의 기본값 사용 중")}</span>
           )
         }
       />
@@ -314,6 +320,7 @@ function agg(r?: FileResult) {
 }
 
 function ResultsPanel() {
+  const { t, loc, lang } = useT();
   const run = useApp((s) => s.run);
   const pairing = useApp((s) => s.pairing);
   const results = useApp((s) => s.results);
@@ -325,10 +332,10 @@ function ResultsPanel() {
 
   const pairs = useMemo(() => (pairing?.pairs ?? []).filter((p) => matchesFilter(pairStatus(p, results[p.key]), filter)), [pairing, results, filter]);
   const warnings = useMemo(() => {
-    const w = [...(pairing?.warnings ?? [])];
-    for (const r of Object.values(results)) for (const s of r.sheets) for (const x of s.warnings) w.push(`${r.name} / ${s.name}: ${x}`);
+    const w = (pairing?.warnings ?? []).map((x) => loc(x));
+    for (const r of Object.values(results)) for (const s of r.sheets) for (const x of s.warnings) w.push(`${r.name} / ${s.name}: ${loc(x)}`);
     return w;
-  }, [pairing, results]);
+  }, [pairing, results, lang]);
 
   const live = useMemo(() => {
     const c = { same: 0, different: 0, leftOnly: 0, rightOnly: 0, error: 0 };
@@ -342,14 +349,14 @@ function ResultsPanel() {
   const exportReport = async () => {
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
-    const name = `엑셀비교결과_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.xlsx`;
-    const path = await save({ defaultPath: name, filters: [{ name: "Excel", extensions: ["xlsx"] }], title: "비교 결과 보고서 저장" });
+    const name = t("엑셀비교결과_{stamp}.xlsx", { stamp: `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}` });
+    const path = await save({ defaultPath: name, filters: [{ name: "Excel", extensions: ["xlsx"] }], title: t("비교 결과 보고서 저장") });
     if (!path) return;
     try {
-      await api.exportReport(path, d.toLocaleString("ko-KR", { hour12: false }));
-      toast("ok", `보고서를 저장했습니다: ${path}`);
+      await api.exportReport(path, d.toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { hour12: false }), lang);
+      toast("ok", t("보고서를 저장했습니다: {path}", { path }));
     } catch (e) {
-      toast("error", errorText(e));
+      toast("error", errorText(e, lang));
     }
   };
 
@@ -360,43 +367,43 @@ function ResultsPanel() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-11 shrink-0 items-center gap-3 px-4">
-        <div className="text-[13px] font-semibold">결과</div>
+        <div className="text-[13px] font-semibold">{t("결과")}</div>
         {run.phase === "idle" ? (
-          <span className="text-xs text-fg-3">아직 실행하지 않았습니다</span>
+          <span className="text-xs text-fg-3">{t("아직 실행하지 않았습니다")}</span>
         ) : (
           <div className="flex items-center gap-3 text-xs">
             <span className="text-fg-2">
-              상태:{" "}
+              {t("상태:")}{" "}
               <b className={cx(busy ? "text-warn" : run.phase === "error" ? "text-bad" : live.different + live.error + live.leftOnly + live.rightOnly ? "text-bad" : "text-ok")}>
                 {busy
-                  ? "비교 중"
+                  ? t("비교 중")
                   : run.phase === "error"
-                    ? "오류"
+                    ? t("오류")
                     : run.phase === "cancelled"
-                      ? "취소됨"
+                      ? t("취소됨")
                       : live.different + live.error + live.leftOnly + live.rightOnly
-                        ? "차이 있음"
-                        : "모두 일치"}
+                        ? t("차이 있음")
+                        : t("모두 일치")}
               </b>
             </span>
             <span className="text-fg-2">
-              파일: <b className="tabular text-fg">{total}</b>
+              {t("파일:")} <b className="tabular text-fg">{total}</b>
             </span>
             <span className="text-fg-2">
-              일치 <b className="tabular text-ok">{live.same}</b> · 불일치 <b className="tabular text-bad">{live.different}</b> · A만{" "}
-              <b className="tabular text-warn">{live.leftOnly}</b> · B만 <b className="tabular text-info">{live.rightOnly}</b> · 오류{" "}
+              {t("일치")} <b className="tabular text-ok">{live.same}</b> · {t("불일치")} <b className="tabular text-bad">{live.different}</b> · {t("A만")}{" "}
+              <b className="tabular text-warn">{live.leftOnly}</b> · {t("B만")} <b className="tabular text-info">{live.rightOnly}</b> · {t("오류")}{" "}
               <b className="tabular text-bad">{live.error}</b>
             </span>
             {run.summary && (
               <span className="text-fg-2">
-                시간: <b className="tabular text-ok">{fmtMs(run.summary.elapsedMs)}</b>
+                {t("시간:")} <b className="tabular text-ok">{fmtMs(run.summary.elapsedMs)}</b>
               </span>
             )}
           </div>
         )}
         <div className="ml-auto">
-          <Button size="sm" icon={<Download size={13} />} disabled={busy || run.phase !== "done"} onClick={exportReport} title="결과를 엑셀 보고서로 저장">
-            보고서 내보내기
+          <Button size="sm" icon={<Download size={13} />} disabled={busy || run.phase !== "done"} onClick={exportReport} title={t("결과를 엑셀 보고서로 저장")}>
+            {t("보고서 내보내기")}
           </Button>
         </div>
       </div>
@@ -408,28 +415,28 @@ function ResultsPanel() {
         value={tab}
         onChange={setTab}
         items={[
-          { value: "files", label: "파일 목록", count: total },
-          { value: "warnings", label: "경고", count: warnings.length, tone: "warn" },
+          { value: "files", label: t("파일 목록"), count: total },
+          { value: "warnings", label: t("경고"), count: warnings.length, tone: "warn" },
         ]}
         right={
           tab === "files" && filter !== "all" ? (
             <Button size="sm" variant="ghost" onClick={() => setFilter("all")}>
-              필터 해제
+              {t("필터 해제")}
             </Button>
           ) : null
         }
       />
       <div className="min-h-0 flex-1 overflow-auto">
         {run.phase === "idle" ? (
-          <EmptyState icon={<FileSpreadsheet size={34} />} title="두 폴더를 고르고 비교를 실행하세요">
-            A(기준)와 B(대상) 폴더에서 이름이 같은 엑셀 파일을 찾아 시트별로 비교합니다. 폴더를 탐색기에서 입력칸으로 끌어다 놓아도 됩니다.
+          <EmptyState icon={<FileSpreadsheet size={34} />} title={t("두 폴더를 고르고 비교를 실행하세요")}>
+            {t("A(기준)와 B(대상) 폴더에서 이름이 같은 엑셀 파일을 찾아 시트별로 비교합니다. 폴더를 탐색기에서 입력칸으로 끌어다 놓아도 됩니다.")}
             <div className="mt-3">
-              <Kbd>{modKey}</Kbd> + <Kbd>Enter</Kbd> 실행 · <Kbd>Esc</Kbd> 취소 · <Kbd>{modKey}</Kbd> + <Kbd>,</Kbd> 설정
+              <Kbd>{modKey}</Kbd> + <Kbd>Enter</Kbd> {t("실행")} · <Kbd>Esc</Kbd> {t("취소")} · <Kbd>{modKey}</Kbd> + <Kbd>,</Kbd> {t("설정")}
             </div>
           </EmptyState>
         ) : run.phase === "error" && !pairing ? (
-          <EmptyState icon={<AlertTriangle size={30} className="text-bad" />} title="비교를 시작하지 못했습니다">
-            <span className="selectable">{run.error}</span>
+          <EmptyState icon={<AlertTriangle size={30} className="text-bad" />} title={t("비교를 시작하지 못했습니다")}>
+            <span className="selectable">{loc(run.error)}</span>
           </EmptyState>
         ) : tab === "warnings" ? (
           warnings.length ? (
@@ -442,22 +449,22 @@ function ResultsPanel() {
               ))}
             </ul>
           ) : (
-            <div className="p-4 text-xs text-fg-3">경고가 없습니다</div>
+            <div className="p-4 text-xs text-fg-3">{t("경고가 없습니다")}</div>
           )
         ) : pairs.length === 0 ? (
-          <div className="p-6 text-center text-xs text-fg-3">{busy ? "파일을 찾는 중…" : "표시할 파일이 없습니다"}</div>
+          <div className="p-6 text-center text-xs text-fg-3">{busy ? t("파일을 찾는 중…") : t("표시할 파일이 없습니다")}</div>
         ) : (
           <table className="w-full table-fixed border-collapse text-[13px]">
             <thead className="sticky top-0 z-10 bg-bg text-left text-xs text-fg-2">
               <tr className="border-b border-line">
-                <th className="w-[104px] px-4 py-2 font-medium">상태</th>
-                <th className="px-2 py-2 font-medium">파일</th>
-                <th className="w-[92px] px-2 py-2 text-right font-medium">불일치 시트</th>
-                <th className="w-[76px] px-2 py-2 text-right font-medium">변경 행</th>
-                <th className="w-[76px] px-2 py-2 text-right font-medium">A에만</th>
-                <th className="w-[76px] px-2 py-2 text-right font-medium">B에만</th>
-                <th className="w-[76px] px-2 py-2 text-right font-medium">다른 셀</th>
-                <th className="w-[84px] px-4 py-2 text-right font-medium">시간</th>
+                <th className="w-[104px] px-4 py-2 font-medium">{t("상태")}</th>
+                <th className="px-2 py-2 font-medium">{t("파일")}</th>
+                <th className="w-[92px] px-2 py-2 text-right font-medium">{t("불일치 시트")}</th>
+                <th className="w-[76px] px-2 py-2 text-right font-medium">{t("변경 행")}</th>
+                <th className="w-[76px] px-2 py-2 text-right font-medium">{t("A에만")}</th>
+                <th className="w-[76px] px-2 py-2 text-right font-medium">{t("B에만")}</th>
+                <th className="w-[76px] px-2 py-2 text-right font-medium">{t("다른 셀")}</th>
+                <th className="w-[84px] px-4 py-2 text-right font-medium">{t("소요 시간")}</th>
               </tr>
             </thead>
             <tbody>
@@ -475,8 +482,8 @@ function ResultsPanel() {
                       <div className="truncate" title={p.name}>
                         {p.name}
                       </div>
-                      {r?.error && <div className="selectable truncate text-xs text-bad" title={r.error}>{r.error}</div>}
-                      {r?.identicalBytes && <div className="truncate text-[11px] text-fg-3">파일 내용이 바이트 단위로 같음</div>}
+                      {r?.error && <div className="selectable truncate text-xs text-bad" title={loc(r.error)}>{loc(r.error)}</div>}
+                      {r?.identicalBytes && <div className="truncate text-[11px] text-fg-3">{t("파일 내용이 바이트 단위로 같음")}</div>}
                     </td>
                     <td className="px-2 py-1.5 text-right">{r ? <span className="tabular">{a.diffSheets ? <span className="text-bad">{a.diffSheets}</span> : <span className="text-fg-3">0</span>} / {a.sheets}</span> : "-"}</td>
                     <td className="px-2 py-1.5 text-right">{num(a.modified, "text-bad")}</td>

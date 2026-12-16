@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::Text;
 use crate::options::CompareMode;
 use crate::value::CellKind;
 
@@ -43,7 +44,7 @@ pub struct PairingResult {
     pub pairs: Vec<FilePair>,
     /// Names that collide after normalisation (e.g. `A.xlsx` and `a.xlsx` with
     /// case-insensitive matching). Only the first one is paired.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Text>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -143,7 +144,7 @@ pub struct SheetResult {
     /// Columns that exist on only one side (only with header alignment).
     pub column_issues: Vec<ColumnIssue>,
     /// Key/ignore column specs that could not be resolved.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Text>,
     /// More differences exist than `maxDiffsPerSheet`; counts are still exact.
     pub truncated: bool,
 }
@@ -158,7 +159,7 @@ pub struct FileResult {
     pub right_path: Option<String>,
     pub identical_bytes: bool,
     pub sheets: Vec<SheetResult>,
-    pub error: Option<String>,
+    pub error: Option<Text>,
     pub elapsed_ms: u64,
 }
 

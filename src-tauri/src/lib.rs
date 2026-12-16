@@ -11,8 +11,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use sheetpair_core::report::{write_report, ReportMeta};
 use sheetpair_core::{
-    compare_all, compare_file, pair_folders, CompareMode, CompareOptions, FileEntry, FilePair, FileResult, PairingOptions,
-    PairingResult, RunSummary,
+    compare_all, compare_file, pair_folders, tx, CompareMode, CompareOptions, FileEntry, FilePair, FileResult, Lang,
+    PairingOptions, PairingResult, RunSummary, Text,
 };
 use serde::Serialize;
 use settings::{AppSettings, HistoryEntry, Store};
@@ -34,10 +34,13 @@ struct RunState {
     last: Mutex<Option<LastRun>>,
 }
 
-type CmdResult<T> = Result<T, String>;
+/// Errors reach the UI as `{ ko, en }` so they show in the active language.
+type CmdResult<T> = Result<T, Text>;
 
-fn err(e: impl std::fmt::Display) -> String {
-    e.to_string()
+/// OS/library errors have no translation; the same text is used for both languages.
+fn err(e: impl std::fmt::Display) -> Text {
+    let s = e.to_string();
+    Text::new(s.clone(), s)
 }
 
 fn now_ms() -> i64 {
@@ -70,7 +73,7 @@ fn export_settings(store: State<'_, Store>, path: PathBuf) -> CmdResult<()> {
 #[tauri::command]
 fn import_settings(store: State<'_, Store>, path: PathBuf) -> CmdResult<AppSettings> {
     let text = std::fs::read_to_string(&path).map_err(err)?;
-    let parsed: AppSettings = serde_json::from_str(&text).map_err(|e| format!("설정 파일 형식이 올바르지 않습니다: {e}"))?;
+    let parsed: AppSettings = serde_json::from_str(&text).map_err(|e| tx!("설정 파일 형식이 올바르지 않습니다: {e}", "The settings file is not valid: {e}"))?;
     store.save_settings(parsed).map_err(err)
 }
 
@@ -88,7 +91,7 @@ fn clear_history(store: State<'_, Store>) -> CmdResult<()> {
 
 #[tauri::command]
 fn scan_folders(left: PathBuf, right: PathBuf, pairing: PairingOptions) -> CmdResult<PairingResult> {
-    pair_folders(&left, &right, &pairing).map_err(err)
+    pair_folders(&left, &right, &pairing).map_err(|e| e.text())
 }
 
 #[derive(Clone, Serialize)]
@@ -111,7 +114,7 @@ struct DoneEvent {
     run_id: u64,
     summary: RunSummary,
     cancelled: bool,
-    error: Option<String>,
+    error: Option<Text>,
 }
 
 /// Starts a run on a background thread and returns its id immediately.
@@ -130,7 +133,7 @@ fn start_compare(
     run_id: u64,
 ) -> CmdResult<u64> {
     if state.running.swap(true, Ordering::SeqCst) {
-        return Err("이미 비교가 진행 중입니다".into());
+        return Err(Text::new("이미 비교가 진행 중입니다", "A comparison is already running"));
     }
     // The frontend picks the id before invoking, so it never misses early events of this run.
     let cancel = Arc::new(AtomicBool::new(false));
@@ -152,13 +155,13 @@ fn start_compare(
         .name(format!("compare-run-{run_id}"))
         .spawn(move || {
             let t0 = Instant::now();
-            let finish = |summary: RunSummary, cancelled: bool, error: Option<String>| {
+            let finish = |summary: RunSummary, cancelled: bool, error: Option<Text>| {
                 let _ = app.emit("compare://done", DoneEvent { run_id, summary, cancelled, error });
                 state_arc.running.store(false, Ordering::SeqCst);
             };
             let pairing_res = match pair_folders(&left, &right, &pairing) {
                 Ok(p) => p,
-                Err(e) => return finish(RunSummary::default(), false, Some(e.to_string())),
+                Err(e) => return finish(RunSummary::default(), false, Some(e.text())),
             };
             let _ = app.emit("compare://paired", PairedEvent { run_id, pairing: pairing_res.clone() });
             let (results, cancelled) = compare_all(&pairing_res.pairs, &options, parallelism, &cancel, |r| {
@@ -203,8 +206,13 @@ fn cancel_compare(state: State<'_, Arc<RunState>>) {
 async fn compare_one(state: State<'_, Arc<RunState>>, key: String, options: CompareOptions) -> CmdResult<FileResult> {
     let pair: FilePair = {
         let last = state.last.lock().map_err(err)?;
-        let run = last.as_ref().ok_or("비교 결과가 없습니다")?;
-        let p = run.pairing.pairs.iter().find(|p| p.key == key).ok_or("파일을 찾을 수 없습니다")?;
+        let run = last.as_ref().ok_or_else(|| Text::new("비교 결과가 없습니다", "There are no comparison results"))?;
+        let p = run
+            .pairing
+            .pairs
+            .iter()
+            .find(|p| p.key == key)
+            .ok_or_else(|| Text::new("파일을 찾을 수 없습니다", "File not found"))?;
         refresh_entry(p)
     };
     let result = tauri::async_runtime::spawn_blocking(move || compare_file(&pair, &options)).await.map_err(err)?;
@@ -229,9 +237,9 @@ fn refresh_entry(p: &FilePair) -> FilePair {
 }
 
 #[tauri::command]
-fn export_report(state: State<'_, Arc<RunState>>, app: AppHandle, path: PathBuf, generated_at: String) -> CmdResult<()> {
+fn export_report(state: State<'_, Arc<RunState>>, app: AppHandle, path: PathBuf, generated_at: String, lang: Lang) -> CmdResult<()> {
     let last = state.last.lock().map_err(err)?;
-    let run = last.as_ref().ok_or("내보낼 비교 결과가 없습니다")?;
+    let run = last.as_ref().ok_or_else(|| Text::new("내보낼 비교 결과가 없습니다", "There are no results to export"))?;
     let version = app.package_info().version.to_string();
     let meta = ReportMeta {
         left_root: &run.pairing.left_root,
@@ -239,8 +247,13 @@ fn export_report(state: State<'_, Arc<RunState>>, app: AppHandle, path: PathBuf,
         mode: run.mode,
         generated_at: &generated_at,
         app_version: &version,
+        lang,
     };
-    write_report(&path, &meta, &run.results, &run.summary).map_err(err)
+    write_report(&path, &meta, &run.results, &run.summary).map_err(|e| e.text())
+}
+
+fn only_run_files() -> Text {
+    Text::new("비교 결과에 포함된 파일만 열 수 있습니다", "Only files from the comparison results can be opened")
 }
 
 /// Only paths that belong to the last run may be opened, so a compromised
@@ -256,7 +269,7 @@ fn is_known_path(state: &RunState, path: &Path) -> bool {
 #[tauri::command]
 fn open_file(state: State<'_, Arc<RunState>>, path: PathBuf) -> CmdResult<()> {
     if !is_known_path(&state, &path) {
-        return Err("비교 결과에 포함된 파일만 열 수 있습니다".into());
+        return Err(only_run_files());
     }
     tauri_plugin_opener::open_path(&path, None::<&str>).map_err(err)
 }
@@ -264,7 +277,7 @@ fn open_file(state: State<'_, Arc<RunState>>, path: PathBuf) -> CmdResult<()> {
 #[tauri::command]
 fn reveal_file(state: State<'_, Arc<RunState>>, path: PathBuf) -> CmdResult<()> {
     if !is_known_path(&state, &path) {
-        return Err("비교 결과에 포함된 파일만 열 수 있습니다".into());
+        return Err(only_run_files());
     }
     tauri_plugin_opener::reveal_item_in_dir(&path).map_err(err)
 }

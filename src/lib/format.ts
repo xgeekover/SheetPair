@@ -1,3 +1,7 @@
+import { currentLang, tr } from "../i18n";
+
+const locale = () => (currentLang() === "en" ? "en-US" : "ko-KR");
+
 export const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent);
 export const modKey = isMac ? "⌘" : "Ctrl";
 
@@ -5,7 +9,7 @@ export function fmtMs(ms: number): string {
   if (ms < 1000) return `${ms} ms`;
   if (ms < 60_000) return `${(ms / 1000).toFixed(2)} s`;
   const m = Math.floor(ms / 60_000);
-  return `${m}분 ${Math.round((ms % 60_000) / 1000)}초`;
+  return tr("{m}분 {s}초", { m, s: Math.round((ms % 60_000) / 1000) });
 }
 
 export function fmtBytes(n: number): string {
@@ -16,7 +20,7 @@ export function fmtBytes(n: number): string {
 
 export function fmtDateTime(ms: number | null | undefined): string {
   if (!ms) return "-";
-  return new Date(ms).toLocaleString("ko-KR", { hour12: false });
+  return new Date(ms).toLocaleString(locale(), { hour12: false });
 }
 
 export function baseName(p: string): string {
@@ -25,5 +29,5 @@ export function baseName(p: string): string {
 }
 
 export function fmtNum(n: number): string {
-  return n.toLocaleString("ko-KR");
+  return n.toLocaleString(locale());
 }

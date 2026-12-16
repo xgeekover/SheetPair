@@ -43,8 +43,17 @@ export interface PairingOptions {
   ignoreExtension: boolean;
 }
 
+export type ThemeSetting = "system" | "dark" | "light";
+export type LangSetting = "system" | "ko" | "en";
+/** Text produced by the Rust engine in both languages; the UI picks one at render time. */
+export interface Localized {
+  ko: string;
+  en: string;
+}
+
 export interface UiSettings {
-  theme: "system" | "dark" | "light";
+  theme: ThemeSetting;
+  language: LangSetting;
   rememberFolders: boolean;
   lastLeft: string;
   lastRight: string;
@@ -78,7 +87,7 @@ export interface PairingResult {
   leftRoot: string;
   rightRoot: string;
   pairs: FilePair[];
-  warnings: string[];
+  warnings: Localized[];
 }
 
 export interface CellValue {
@@ -133,7 +142,7 @@ export interface SheetResult {
   leftOnlyRows: RowRef[];
   rightOnlyRows: RowRef[];
   columnIssues: { side: "left" | "right"; name: string }[];
-  warnings: string[];
+  warnings: Localized[];
   truncated: boolean;
 }
 
@@ -145,7 +154,7 @@ export interface FileResult {
   rightPath: string | null;
   identicalBytes: boolean;
   sheets: SheetResult[];
-  error: string | null;
+  error: Localized | null;
   elapsedMs: number;
 }
 

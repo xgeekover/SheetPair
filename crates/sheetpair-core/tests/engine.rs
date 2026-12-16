@@ -353,18 +353,49 @@ fn report_is_written() {
     changed[0].1 = "Screw";
     write_xlsx(&f.b.join("t.xlsx"), &[("S", table(&changed))]);
     let res = run(&f.a, &f.b, &CompareOptions::default());
-    let out = f.a.join("report.xlsx");
-    let meta = sheetpair_core::report::ReportMeta {
-        left_root: "A",
-        right_root: "B",
-        mode: CompareMode::Unordered,
-        generated_at: "now",
-        app_version: "test",
-    };
-    sheetpair_core::report::write_report(&out, &meta, &res, &RunSummary::from_results(&res, 1)).unwrap();
-    // The report itself is a readable workbook with three sheets.
-    let names = read_sheet_names(&out).unwrap();
-    assert_eq!(names, vec!["요약", "시트별", "상세"]);
+    // The report itself is a readable workbook with three sheets, in either language.
+    for (lang, expected) in [(Lang::Ko, ["요약", "시트별", "상세"]), (Lang::En, ["Summary", "Sheets", "Details"])] {
+        let out = f.a.join(format!("report-{lang:?}.xlsx"));
+        let meta = sheetpair_core::report::ReportMeta {
+            left_root: "A",
+            right_root: "B",
+            mode: CompareMode::Unordered,
+            generated_at: "now",
+            app_version: "test",
+            lang,
+        };
+        sheetpair_core::report::write_report(&out, &meta, &res, &RunSummary::from_results(&res, 1)).unwrap();
+        assert_eq!(read_sheet_names(&out).unwrap(), expected);
+    }
+}
+
+#[test]
+fn engine_messages_come_in_both_languages() {
+    let f = fx();
+    write_xlsx(&f.a.join("t.xlsx"), &[("S", table(ROWS))]);
+    // Different bytes, so the sheets are actually read and compared.
+    write_xlsx(&f.b.join("t.xlsx"), &[("S", table(SHUFFLED))]);
+    let o = CompareOptions { key_columns: vec!["NoSuchColumn".into()], ..CompareOptions::default() };
+    let res = run(&f.a, &f.b, &o);
+    let w = &res[0].sheets[0].warnings[0];
+    assert!(w.ko.contains("NoSuchColumn") && w.ko.contains("키 컬럼"), "{w:?}");
+    assert!(w.en.contains("NoSuchColumn") && w.en.starts_with("Key column"), "{w:?}");
+    // Serialised as { ko, en } for the UI.
+    let v = serde_json::to_value(w).unwrap();
+    assert!(v["ko"].is_string() && v["en"].is_string());
+
+    let err = pair_folders(&f.a.join("missing"), &f.b, &PairingOptions::default()).unwrap_err().text();
+    assert!(err.ko.contains("폴더") && err.en.starts_with("Cannot read folder"), "{err:?}");
+}
+
+#[test]
+fn lang_from_locale_tags() {
+    for t in ["ko", "ko-KR", "ko_KR.UTF-8", "KO"] {
+        assert_eq!(Lang::from_tag(t), Lang::Ko, "{t}");
+    }
+    for t in ["en", "en_US.UTF-8", "C", "kok", ""] {
+        assert_eq!(Lang::from_tag(t), Lang::En, "{t}");
+    }
 }
 
 #[test]

@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, ExternalLink, FileSpreadsheet, FolderOpen, RefreshCw, Rows3 } from "lucide-react";
 import { api, errorText } from "../api";
+import { useT } from "../i18n";
 import { isRunning, useApp } from "../store";
 import type { CellKind, CellValue, FileResult, PairedBy, RowDiff, RowRef, SheetResult } from "../types";
 import { fmtMs, fmtNum } from "../lib/format";
@@ -10,6 +11,7 @@ import { Button, EmptyState, IconButton, StatusBadge, StatusDot, SubTabs, Toggle
 
 type DetailTab = "modified" | "leftOnly" | "rightOnly" | "header";
 
+/** Korean source keys; translated with `t()` at render time. */
 const KIND_LABEL: Record<CellKind, string> = {
   blank: "빈칸",
   text: "문자",
@@ -32,11 +34,12 @@ export function FileView({ fileKey }: { fileKey: string }) {
   const selected = useApp((s) => s.selectedSheet[fileKey]);
   const selectSheet = useApp((s) => s.selectSheet);
   const running = useApp((s) => isRunning(s.run));
+  const { t, loc } = useT();
 
   if (!result) {
     return (
       <EmptyState icon={<FileSpreadsheet size={36} />} title={pair?.name ?? fileKey}>
-        {running ? "비교 결과를 기다리는 중입니다…" : "이 파일의 비교 결과가 없습니다. 폴더 비교를 다시 실행하세요."}
+        {running ? t("비교 결과를 기다리는 중입니다…") : t("이 파일의 비교 결과가 없습니다. 폴더 비교를 다시 실행하세요.")}
       </EmptyState>
     );
   }
@@ -52,15 +55,15 @@ export function FileView({ fileKey }: { fileKey: string }) {
       {result.error ? (
         <div className="m-4 flex items-start gap-2 rounded-md border border-bad/40 bg-bad-bg p-3 text-[13px] text-bad">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-          <div className="selectable">{result.error}</div>
+          <div className="selectable">{loc(result.error)}</div>
         </div>
       ) : result.status === "leftOnly" || result.status === "rightOnly" ? (
-        <EmptyState icon={<FileSpreadsheet size={36} />} title={result.status === "leftOnly" ? "A 폴더에만 있는 파일입니다" : "B 폴더에만 있는 파일입니다"}>
-          반대쪽 폴더에 같은 이름의 파일이 없어 비교하지 않았습니다. 파일명이 조금 다르다면 설정의 파일 매칭 규칙을 확인하세요.
+        <EmptyState icon={<FileSpreadsheet size={36} />} title={result.status === "leftOnly" ? t("A 폴더에만 있는 파일입니다") : t("B 폴더에만 있는 파일입니다")}>
+          {t("반대쪽 폴더에 같은 이름의 파일이 없어 비교하지 않았습니다. 파일명이 조금 다르다면 설정의 파일 매칭 규칙을 확인하세요.")}
         </EmptyState>
       ) : result.identicalBytes ? (
-        <EmptyState icon={<FileSpreadsheet size={36} />} title="두 파일이 바이트 단위로 같습니다">
-          파일 내용이 완전히 같아 시트를 읽지 않고 일치로 판정했습니다.
+        <EmptyState icon={<FileSpreadsheet size={36} />} title={t("두 파일이 바이트 단위로 같습니다")}>
+          {t("파일 내용이 완전히 같아 시트를 읽지 않고 일치로 판정했습니다.")}
         </EmptyState>
       ) : (
         <div className="flex min-h-0 flex-1">
@@ -69,7 +72,7 @@ export function FileView({ fileKey }: { fileKey: string }) {
             {sheet ? (
               <SheetDetail key={sheet.name} sheet={sheet} />
             ) : (
-              <EmptyState icon={<Rows3 size={32} />} title="시트가 없습니다" />
+              <EmptyState icon={<Rows3 size={32} />} title={t("시트가 없습니다")} />
             )}
           </div>
         </div>
@@ -83,11 +86,12 @@ function FileHeader({ r }: { r: FileResult }) {
   const toast = useApp((s) => s.toast);
   const running = useApp((s) => isRunning(s.run));
   const [busy, setBusy] = useState(false);
+  const { t, lang } = useT();
   const act = async (fn: () => Promise<void>) => {
     try {
       await fn();
     } catch (e) {
-      toast("error", errorText(e));
+      toast("error", errorText(e, lang));
     }
   };
   const PathRow = ({ side, path }: { side: "A" | "B"; path: string | null }) => (
@@ -105,15 +109,15 @@ function FileHeader({ r }: { r: FileResult }) {
           <span className="selectable min-w-0 truncate font-mono text-xs text-fg-2" title={path}>
             {path}
           </span>
-          <IconButton title="엑셀로 열기" onClick={() => act(() => api.openFile(path))}>
+          <IconButton title={t("엑셀로 열기")} onClick={() => act(() => api.openFile(path))}>
             <ExternalLink size={13} />
           </IconButton>
-          <IconButton title="폴더에서 보기" onClick={() => act(() => api.revealFile(path))}>
+          <IconButton title={t("폴더에서 보기")} onClick={() => act(() => api.revealFile(path))}>
             <FolderOpen size={13} />
           </IconButton>
         </>
       ) : (
-        <span className="text-xs text-fg-3">파일 없음</span>
+        <span className="text-xs text-fg-3">{t("파일 없음")}</span>
       )}
     </div>
   );
@@ -125,7 +129,7 @@ function FileHeader({ r }: { r: FileResult }) {
         <StatusBadge status={r.status} />
         {r.sheets[0] && (
           <span className={cx("rounded px-1.5 py-0.5 text-[11px] font-semibold", r.sheets[0].mode === "unordered" ? "bg-ok-bg text-ok" : "bg-warn-bg text-warn")}>
-            {r.sheets[0].mode === "unordered" ? "순서 무관" : "완전 동일"}
+            {r.sheets[0].mode === "unordered" ? t("순서 무관") : t("완전 동일")}
           </span>
         )}
         <span className="text-xs text-fg-3">{fmtMs(r.elapsedMs)}</span>
@@ -134,14 +138,14 @@ function FileHeader({ r }: { r: FileResult }) {
             size="sm"
             icon={<RefreshCw size={13} className={busy ? "animate-spin" : ""} />}
             disabled={busy || running || !r.leftPath || !r.rightPath}
-            title="현재 비교 옵션으로 이 파일만 다시 비교합니다"
+            title={t("현재 비교 옵션으로 이 파일만 다시 비교합니다")}
             onClick={async () => {
               setBusy(true);
               await recompare(r.key);
               setBusy(false);
             }}
           >
-            다시 비교
+            {t("다시 비교")}
           </Button>
         </div>
       </div>
@@ -154,9 +158,10 @@ function FileHeader({ r }: { r: FileResult }) {
 }
 
 function SheetList({ sheets, current, onSelect }: { sheets: SheetResult[]; current?: string; onSelect: (n: string) => void }) {
+  const { t } = useT();
   return (
     <div className="flex w-56 shrink-0 flex-col border-r border-line bg-panel">
-      <div className="px-3 pt-3 pb-1.5 text-[11px] font-semibold tracking-wide text-fg-3">시트 {sheets.length}개</div>
+      <div className="px-3 pt-3 pb-1.5 text-[11px] font-semibold tracking-wide text-fg-3">{t("시트 {n}개", { n: fmtNum(sheets.length) })}</div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
         {sheets.map((s) => {
           const st = s.stats;
@@ -192,11 +197,17 @@ function SheetDetail({ sheet }: { sheet: SheetResult }) {
     st.modifiedRows > 0 ? "modified" : st.leftOnlyRows > 0 ? "leftOnly" : st.rightOnlyRows > 0 ? "rightOnly" : st.headerDiffs > 0 ? "header" : "modified";
   const [tab, setTab] = useState<DetailTab>(initial);
   const [changedColsOnly, setChangedColsOnly] = useState(false);
+  const { t, loc } = useT();
 
   if (sheet.status === "leftOnly" || sheet.status === "rightOnly") {
     return (
-      <EmptyState icon={<Rows3 size={32} />} title={sheet.status === "leftOnly" ? `'${sheet.name}' 시트는 A 파일에만 있습니다` : `'${sheet.name}' 시트는 B 파일에만 있습니다`}>
-        반대쪽 파일에 짝이 되는 시트가 없습니다. 시트 이름이 다르다면 설정에서 시트 짝짓기를 "순서대로"로 바꿔 보세요.
+      <EmptyState icon={<Rows3 size={32} />} title={
+          sheet.status === "leftOnly"
+            ? t("'{name}' 시트는 A 파일에만 있습니다", { name: sheet.name })
+            : t("'{name}' 시트는 B 파일에만 있습니다", { name: sheet.name })
+        }
+      >
+        {t('반대쪽 파일에 짝이 되는 시트가 없습니다. 시트 이름이 다르다면 설정에서 시트 짝짓기를 "순서대로"로 바꿔 보세요.')}
       </EmptyState>
     );
   }
@@ -208,12 +219,12 @@ function SheetDetail({ sheet }: { sheet: SheetResult }) {
   return (
     <>
       <div className="flex flex-wrap gap-2 px-4 pt-3">
-        <Stat label="행 수 (A / B)" value={`${fmtNum(st.leftRows)} / ${fmtNum(st.rightRows)}`} />
-        <Stat label="일치한 행" value={fmtNum(st.matchedRows)} tone="ok" />
-        <Stat label="변경된 행" value={fmtNum(st.modifiedRows)} tone={st.modifiedRows ? "bad" : undefined} />
-        <Stat label="A에만 있는 행" value={fmtNum(st.leftOnlyRows)} tone={st.leftOnlyRows ? "warn" : undefined} />
-        <Stat label="B에만 있는 행" value={fmtNum(st.rightOnlyRows)} tone={st.rightOnlyRows ? "info" : undefined} />
-        <Stat label="다른 셀" value={fmtNum(st.cellDiffs)} tone={st.cellDiffs ? "bad" : undefined} />
+        <Stat label={t("행 수 (A / B)")} value={`${fmtNum(st.leftRows)} / ${fmtNum(st.rightRows)}`} />
+        <Stat label={t("일치한 행")} value={fmtNum(st.matchedRows)} tone="ok" />
+        <Stat label={t("변경된 행")} value={fmtNum(st.modifiedRows)} tone={st.modifiedRows ? "bad" : undefined} />
+        <Stat label={t("A에만 있는 행")} value={fmtNum(st.leftOnlyRows)} tone={st.leftOnlyRows ? "warn" : undefined} />
+        <Stat label={t("B에만 있는 행")} value={fmtNum(st.rightOnlyRows)} tone={st.rightOnlyRows ? "info" : undefined} />
+        <Stat label={t("다른 셀")} value={fmtNum(st.cellDiffs)} tone={st.cellDiffs ? "bad" : undefined} />
       </div>
 
       {(sheet.warnings.length > 0 || sheet.columnIssues.length > 0 || sheet.truncated) && (
@@ -222,22 +233,25 @@ function SheetDetail({ sheet }: { sheet: SheetResult }) {
             <div className="flex gap-1.5">
               <AlertTriangle size={13} className="mt-px shrink-0" />
               <span className="selectable">
-                한쪽에만 있는 컬럼:{" "}
-                {sheet.columnIssues.map((c) => `${c.name} (${c.side === "left" ? "A에만" : "B에만"})`).join(", ")}
+                {t("한쪽에만 있는 컬럼: {list}", {
+                  list: sheet.columnIssues
+                    .map((c) => (c.side === "left" ? t("{name} (A에만)", { name: c.name }) : t("{name} (B에만)", { name: c.name })))
+                    .join(", "),
+                })}
               </span>
             </div>
           )}
-          {sheet.warnings.map((w) => (
-            <div key={w} className="flex gap-1.5">
+          {sheet.warnings.map((w, i) => (
+            <div key={`${i}:${w.ko}`} className="flex gap-1.5">
               <AlertTriangle size={13} className="mt-px shrink-0" />
-              <span className="selectable">{w}</span>
+              <span className="selectable">{loc(w)}</span>
             </div>
           ))}
           {sheet.truncated && (
             <div className="flex gap-1.5">
               <AlertTriangle size={13} className="mt-px shrink-0" />
               <span>
-                상세 목록은 시트당 설정한 개수까지만 보여줍니다. 위의 건수는 전체 기준입니다. 설정 &gt; 성능에서 표시 개수를 늘릴 수 있습니다.
+                {t("상세 목록은 시트당 설정한 개수까지만 보여줍니다. 위의 건수는 전체 기준입니다. 설정 > 성능에서 표시 개수를 늘릴 수 있습니다.")}
               </span>
             </div>
           )}
@@ -249,15 +263,15 @@ function SheetDetail({ sheet }: { sheet: SheetResult }) {
           value={tab}
           onChange={setTab}
           items={[
-            { value: "modified", label: "변경된 행", count: st.modifiedRows, tone: "bad" },
-            { value: "leftOnly", label: "A에만 있는 행", count: st.leftOnlyRows, tone: "warn" },
-            { value: "rightOnly", label: "B에만 있는 행", count: st.rightOnlyRows, tone: "info" },
-            { value: "header", label: "헤더", count: st.headerDiffs, tone: "bad" },
+            { value: "modified", label: t("변경된 행"), count: st.modifiedRows, tone: "bad" },
+            { value: "leftOnly", label: t("A에만 있는 행"), count: st.leftOnlyRows, tone: "warn" },
+            { value: "rightOnly", label: t("B에만 있는 행"), count: st.rightOnlyRows, tone: "info" },
+            { value: "header", label: t("헤더"), count: st.headerDiffs, tone: "bad" },
           ]}
           right={
             rowsTab && (
               <label className="flex items-center gap-2 text-xs text-fg-2">
-                변경된 열만
+                {t("변경된 열만")}
                 <Toggle checked={changedColsOnly} onChange={setChangedColsOnly} />
               </label>
             )
@@ -268,12 +282,12 @@ function SheetDetail({ sheet }: { sheet: SheetResult }) {
       <div className="min-h-0 flex-1">
         {rowsTab ? (
           diffs.length === 0 ? (
-            <EmptyState icon={<Rows3 size={30} />} title={tab === "header" ? "헤더가 같습니다" : "변경된 행이 없습니다"} />
+            <EmptyState icon={<Rows3 size={30} />} title={tab === "header" ? t("헤더가 같습니다") : t("변경된 행이 없습니다")} />
           ) : (
             <DiffGrid columns={sheet.columns} diffs={diffs} changedColsOnly={changedColsOnly} />
           )
         ) : refs.length === 0 ? (
-          <EmptyState icon={<Rows3 size={30} />} title={tab === "leftOnly" ? "A에만 있는 행이 없습니다" : "B에만 있는 행이 없습니다"} />
+          <EmptyState icon={<Rows3 size={30} />} title={tab === "leftOnly" ? t("A에만 있는 행이 없습니다") : t("B에만 있는 행이 없습니다")} />
         ) : (
           <RefGrid columns={sheet.columns} refs={refs} side={tab === "leftOnly" ? "A" : "B"} />
         )}
@@ -351,6 +365,7 @@ function GridHeader({ cols, columns, label }: { cols: number[]; columns: string[
 
 function DiffGrid({ columns, diffs, changedColsOnly }: { columns: string[]; diffs: RowDiff[]; changedColsOnly: boolean }) {
   const showWs = useShowWs();
+  const { t } = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const cols = useMemo(() => {
     if (!changedColsOnly) return columns.map((_, i) => i);
@@ -369,7 +384,7 @@ function DiffGrid({ columns, diffs, changedColsOnly }: { columns: string[]; diff
   return (
     <div ref={scrollRef} className="selectable h-full overflow-auto font-mono text-xs">
       <div style={{ width, minWidth: "100%" }}>
-        <GridHeader cols={cols} columns={columns} label="행 (A / B)" />
+        <GridHeader cols={cols} columns={columns} label={t("행 (A / B)")} />
         <div style={{ height: v.getTotalSize(), position: "relative" }}>
           {v.getVirtualItems().map((it) => {
             const d = diffs[it.index];
@@ -396,8 +411,8 @@ function DiffGrid({ columns, diffs, changedColsOnly }: { columns: string[]; diff
                         <span className={cx("font-sans text-[11px] font-bold", side === "A" ? "text-warn" : "text-info")}>{side}</span>
                         <span className="tabular text-fg">{rowNo}</span>
                         {side === "A" && (
-                          <span className="ml-auto font-sans text-[10px] text-fg-3" title="두 행을 짝지은 방법">
-                            {PAIRED_LABEL[d.pairedBy]}
+                          <span className="ml-auto font-sans text-[10px] text-fg-3" title={t("두 행을 짝지은 방법")}>
+                            {t(PAIRED_LABEL[d.pairedBy])}
                           </span>
                         )}
                       </div>
@@ -420,7 +435,7 @@ function DiffGrid({ columns, diffs, changedColsOnly }: { columns: string[]; diff
                             </span>
                             {kindDiff && (
                               <span className="ml-auto shrink-0 rounded bg-active px-1 font-sans text-[10px] text-fg-2">
-                                {KIND_LABEL[val.kind]}
+                                {t(KIND_LABEL[val.kind])}
                               </span>
                             )}
                           </div>
@@ -440,6 +455,7 @@ function DiffGrid({ columns, diffs, changedColsOnly }: { columns: string[]; diff
 
 function RefGrid({ columns, refs, side }: { columns: string[]; refs: RowRef[]; side: "A" | "B" }) {
   const showWs = useShowWs();
+  const { t } = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const cols = useMemo(() => columns.map((_, i) => i), [columns]);
   const v = useVirtualizer({
@@ -452,7 +468,7 @@ function RefGrid({ columns, refs, side }: { columns: string[]; refs: RowRef[]; s
   return (
     <div ref={scrollRef} className="selectable h-full overflow-auto font-mono text-xs">
       <div style={{ width, minWidth: "100%" }}>
-        <GridHeader cols={cols} columns={columns} label={`${side} 파일 행`} />
+        <GridHeader cols={cols} columns={columns} label={t("{side} 파일 행", { side })} />
         <div style={{ height: v.getTotalSize(), position: "relative" }}>
           {v.getVirtualItems().map((it) => {
             const r = refs[it.index];

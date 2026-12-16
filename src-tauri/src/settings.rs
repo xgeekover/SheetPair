@@ -16,6 +16,8 @@ use tauri::{AppHandle, Manager};
 pub struct UiSettings {
     /// "system" | "dark" | "light"
     pub theme: String,
+    /// UI language: "system" | "ko" | "en". Applied live, no restart.
+    pub language: String,
     pub remember_folders: bool,
     pub last_left: String,
     pub last_right: String,
@@ -32,6 +34,7 @@ impl Default for UiSettings {
     fn default() -> Self {
         Self {
             theme: "system".into(),
+            language: "system".into(),
             remember_folders: true,
             last_left: String::new(),
             last_right: String::new(),
@@ -167,6 +170,9 @@ fn sanitize(s: &mut AppSettings) {
     if !["system", "dark", "light"].contains(&s.ui.theme.as_str()) {
         s.ui.theme = "system".into();
     }
+    if !["system", "ko", "en"].contains(&s.ui.language.as_str()) {
+        s.ui.language = "system".into();
+    }
     s.ui.history_limit = s.ui.history_limit.clamp(1, 500);
     if !s.ui.remember_folders {
         s.ui.last_left.clear();
@@ -178,4 +184,34 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, bytes)?;
     std::fs::rename(&tmp, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_theme_and_language_fall_back_to_system() {
+        let mut s = AppSettings::default();
+        s.ui.theme = "neon".into();
+        s.ui.language = "fr".into();
+        sanitize(&mut s);
+        assert_eq!((s.ui.theme.as_str(), s.ui.language.as_str()), ("system", "system"));
+
+        for (theme, lang) in [("dark", "ko"), ("light", "en")] {
+            let mut s = AppSettings::default();
+            s.ui.theme = theme.into();
+            s.ui.language = lang.into();
+            sanitize(&mut s);
+            assert_eq!((s.ui.theme.as_str(), s.ui.language.as_str()), (theme, lang));
+        }
+    }
+
+    #[test]
+    fn settings_from_older_versions_get_a_language() {
+        // 1.0.0 settings files have no `language` field.
+        let s: AppSettings = serde_json::from_str(r#"{"ui":{"theme":"dark"}}"#).unwrap();
+        assert_eq!(s.ui.theme, "dark");
+        assert_eq!(s.ui.language, "system");
+    }
 }

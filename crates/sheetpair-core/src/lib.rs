@@ -9,6 +9,7 @@
 
 pub mod compare;
 pub mod error;
+pub mod i18n;
 pub mod model;
 pub mod options;
 pub mod pairing;
@@ -18,6 +19,7 @@ pub mod value;
 
 pub use compare::{compare_all, compare_file, compare_sheets, compare_workbooks};
 pub use error::CompareError;
+pub use i18n::{Lang, Text};
 pub use model::*;
 pub use options::*;
 pub use pairing::pair_folders;
