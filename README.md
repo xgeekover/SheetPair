@@ -101,7 +101,7 @@ pnpm tauri:build:lite     # smaller installer without WebView2 (for PCs that alr
 
 Output: `target\release\bundle\nsis\SheetPair_1.0.0_x64-setup.exe` and `target\release\bundle\msi\SheetPair_1.0.0_x64_en-US.msi` (the MSI installer is in English; the NSIS installer is in Korean).
 
-- The default build uses `webviewInstallMode: offlineInstaller`, so it **installs on PCs without internet** (the installer grows by about 130 MB). Windows 11 and recent Windows 10 already have WebView2, so the `tauri:build:lite` output (a few MB) is enough there.
+- The default build uses `webviewInstallMode: offlineInstaller`, so it **installs on PCs without internet** (the `.exe` and `.msi` are each about 300 MB because they carry the WebView2 runtime). Windows 11 and recent Windows 10 already have WebView2, so the `tauri:build:lite` output (a few MB) is enough there.
 - The NSIS installer installs per user (no admin rights needed).
 - The first build downloads the NSIS and WiX tools and the WebView2 installer once. If the build PC has no internet either, see "Building on an offline network" below.
 - Without a code-signing certificate, SmartScreen may warn on first run. With a company certificate, set `bundle.windows.certificateThumbprint` in `tauri.conf.json`.
@@ -362,7 +362,7 @@ pnpm tauri:build:lite     # WebView2를 넣지 않은 작은 설치 파일 (WebV
 
 결과물: `target\release\bundle\nsis\SheetPair_1.0.0_x64-setup.exe`, `target\release\bundle\msi\SheetPair_1.0.0_x64_en-US.msi` (MSI 설치 화면은 영어, NSIS .exe 설치 화면은 한국어).
 
-- 기본 빌드는 `webviewInstallMode: offlineInstaller` 라서 **인터넷이 없는 PC에서도 설치**됩니다 (설치 파일이 약 130MB 이상 커짐). Windows 11과 최신 Windows 10에는 WebView2가 이미 있으므로, 대상 PC가 그렇다면 `tauri:build:lite` 결과물(수 MB)로 충분합니다.
+- 기본 빌드는 `webviewInstallMode: offlineInstaller` 라서 **인터넷이 없는 PC에서도 설치**됩니다 (WebView2 런타임이 들어가서 `.exe`와 `.msi`가 각각 약 300MB). Windows 11과 최신 Windows 10에는 WebView2가 이미 있으므로, 대상 PC가 그렇다면 `tauri:build:lite` 결과물(수 MB)로 충분합니다.
 - NSIS 설치는 현재 사용자 기준(관리자 권한 불필요)이며 한국어/영어 설치 화면을 지원합니다.
 - 빌드 PC는 처음 한 번 NSIS·WiX 도구와 WebView2 설치본을 내려받습니다. 빌드 PC도 인터넷이 막혀 있다면 아래 "사내망에서 빌드하기"를 보세요.
 - 코드 서명 인증서가 없으면 처음 실행할 때 SmartScreen 경고가 뜰 수 있습니다. 사내 인증서가 있으면 `tauri.conf.json`의 `bundle.windows.certificateThumbprint`에 넣으면 됩니다.
