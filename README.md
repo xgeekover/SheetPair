@@ -100,7 +100,7 @@ pnpm tauri:build          # NSIS installer (.exe) + MSI, with the WebView2 offli
 pnpm tauri:build:lite     # smaller installer without WebView2 (for PCs that already have it)
 ```
 
-Output: `target\release\bundle\nsis\SheetPair_1.0.0_x64-setup.exe` and `target\release\bundle\msi\SheetPair_1.0.0_x64_en-US.msi` (the MSI installer is in English; the NSIS installer is in Korean).
+Output: `target\release\bundle\nsis\SheetPair_1.1.0_x64-setup.exe` and `target\release\bundle\msi\SheetPair_1.1.0_x64_en-US.msi` (the MSI installer is in English; the NSIS installer is in Korean).
 
 - The default build uses `webviewInstallMode: offlineInstaller`, so it **installs on PCs without internet** (the `.exe` and `.msi` are each about 300 MB because they carry the WebView2 runtime). Windows 11 and recent Windows 10 already have WebView2, so the `tauri:build:lite` output (a few MB) is enough there.
 - The NSIS installer installs per user (no admin rights needed).
@@ -120,7 +120,7 @@ rustup target add x86_64-apple-darwin
 pnpm tauri build --target universal-apple-darwin
 ```
 
-Output: `target/aarch64-apple-darwin/release/bundle/dmg/SheetPair_1.0.0_aarch64.dmg` and the `.app`.
+Output: `target/aarch64-apple-darwin/release/bundle/dmg/SheetPair_1.1.0_aarch64.dmg` and the `.app`.
 An app that isn't signed and notarized with a developer certificate shows an "unidentified developer" warning the first time. Right-click the app in Finder and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/SheetPair.app`.
 
 #### Linux
@@ -378,7 +378,7 @@ pnpm tauri:build          # NSIS 설치 파일(.exe) + MSI, WebView2 오프라�
 pnpm tauri:build:lite     # WebView2를 넣지 않은 작은 설치 파일 (WebView2가 이미 있는 PC용)
 ```
 
-결과물: `target\release\bundle\nsis\SheetPair_1.0.0_x64-setup.exe`, `target\release\bundle\msi\SheetPair_1.0.0_x64_en-US.msi` (MSI 설치 화면은 영어, NSIS .exe 설치 화면은 한국어).
+결과물: `target\release\bundle\nsis\SheetPair_1.1.0_x64-setup.exe`, `target\release\bundle\msi\SheetPair_1.1.0_x64_en-US.msi` (MSI 설치 화면은 영어, NSIS .exe 설치 화면은 한국어).
 
 - 기본 빌드는 `webviewInstallMode: offlineInstaller` 라서 **인터넷이 없는 PC에서도 설치**됩니다 (WebView2 런타임이 들어가서 `.exe`와 `.msi`가 각각 약 300MB). Windows 11과 최신 Windows 10에는 WebView2가 이미 있으므로, 대상 PC가 그렇다면 `tauri:build:lite` 결과물(수 MB)로 충분합니다.
 - NSIS 설치는 현재 사용자 기준(관리자 권한 불필요)이며 한국어/영어 설치 화면을 지원합니다.
@@ -398,7 +398,7 @@ rustup target add x86_64-apple-darwin
 pnpm tauri build --target universal-apple-darwin
 ```
 
-결과물: `target/aarch64-apple-darwin/release/bundle/dmg/SheetPair_1.0.0_aarch64.dmg` 와 `.app`.
+결과물: `target/aarch64-apple-darwin/release/bundle/dmg/SheetPair_1.1.0_aarch64.dmg` 와 `.app`.
 개발자 인증서로 서명·공증하지 않은 앱은 처음 열 때 "확인되지 않은 개발자" 경고가 나옵니다. Finder에서 앱을 우클릭해 **열기**를 누르거나 `xattr -dr com.apple.quarantine /Applications/SheetPair.app` 를 실행하세요.
 
 #### Linux (참고)

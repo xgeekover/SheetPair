@@ -1,7 +1,7 @@
 {
   "name": "sheetpair",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "두 폴더의 엑셀 파일을 같은 이름끼리 시트별로 비교하는 오프라인 데스크탑 도구",
   "license": "MIT",
   "type": "module",
