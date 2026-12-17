@@ -11,6 +11,8 @@ pub enum CompareError {
     Sheet { path: String, sheet: String, detail: String },
     #[error("cannot read folder: {path} ({detail})")]
     Folder { path: String, detail: Text },
+    #[error("cannot read file with Excel: {path} ({detail})")]
+    Excel { path: String, detail: Text },
     #[error("cannot save report: {0}")]
     Report(String),
     #[error("cancelled by user")]
@@ -43,6 +45,10 @@ impl CompareError {
             Self::Folder { path, detail } => {
                 let (dk, de) = (&detail.ko, &detail.en);
                 tx!("폴더를 읽을 수 없습니다: {path} ({dk})", "Cannot read folder: {path} ({de})")
+            }
+            Self::Excel { path, detail } => {
+                let (dk, de) = (&detail.ko, &detail.en);
+                tx!("엑셀로 파일을 읽을 수 없습니다: {path} ({dk})", "Excel couldn't read the file: {path} ({de})")
             }
             Self::Report(e) => tx!("보고서를 저장할 수 없습니다: {e}", "Cannot save report: {e}"),
             Self::Cancelled => Text::new("사용자가 취소했습니다", "Cancelled by user"),

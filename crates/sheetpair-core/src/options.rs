@@ -34,6 +34,20 @@ pub enum DuplicatePolicy {
     IgnoreCount,
 }
 
+/// How workbooks are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum ReadEngine {
+    /// SheetPair parses the file itself. Fast and works everywhere.
+    #[default]
+    Builtin,
+    /// Windows only: an invisible, installed Microsoft Excel opens each file
+    /// read-only and SheetPair takes the cell values from it. For files that
+    /// only Excel can open, such as documents protected by company DRM that
+    /// lets Excel decrypt them. Slower: one file at a time.
+    Excel,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct NormalizeOptions {
@@ -98,6 +112,8 @@ pub struct CompareOptions {
     /// Stop collecting diff details after this many per sheet (counting continues).
     pub max_diffs_per_sheet: usize,
     pub normalize: NormalizeOptions,
+    /// Who opens the files: SheetPair itself or Microsoft Excel (Windows only).
+    pub read_engine: ReadEngine,
 }
 
 impl Default for CompareOptions {
@@ -117,6 +133,7 @@ impl Default for CompareOptions {
             fast_path_identical_bytes: true,
             max_diffs_per_sheet: 2000,
             normalize: NormalizeOptions::default(),
+            read_engine: ReadEngine::Builtin,
         }
     }
 }

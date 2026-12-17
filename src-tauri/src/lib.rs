@@ -11,8 +11,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use sheetpair_core::report::{write_report, ReportMeta};
 use sheetpair_core::{
-    compare_all, compare_file, pair_folders, tx, CompareMode, CompareOptions, FileEntry, FilePair, FileResult, Lang,
-    PairingOptions, PairingResult, RunSummary, Text,
+    compare_all, compare_file, excel, pair_folders, tx, CompareMode, CompareOptions, FileEntry, FilePair, FileResult,
+    Lang, PairingOptions, PairingResult, ReadEngine, RunSummary, Text,
 };
 use serde::Serialize;
 use settings::{AppSettings, HistoryEntry, Store};
@@ -24,6 +24,8 @@ struct LastRun {
     results: Vec<FileResult>,
     summary: RunSummary,
     mode: CompareMode,
+    /// Files read through Excel are saved through Excel too (see `export_report`).
+    read_engine: ReadEngine,
 }
 
 #[derive(Default)]
@@ -182,7 +184,13 @@ fn start_compare(
                 }
             }
             if let Ok(mut last) = state_arc.last.lock() {
-                *last = Some(LastRun { pairing: pairing_res, results, summary: summary.clone(), mode: options.mode });
+                *last = Some(LastRun {
+                    pairing: pairing_res,
+                    results,
+                    summary: summary.clone(),
+                    mode: options.mode,
+                    read_engine: options.read_engine,
+                });
             }
             finish(summary, cancelled, None);
         })
@@ -236,7 +244,9 @@ fn refresh_entry(p: &FilePair) -> FilePair {
     FilePair { key: p.key.clone(), name: p.name.clone(), left: upd(&p.left), right: upd(&p.right) }
 }
 
-#[tauri::command]
+// Off the main thread: with Excel saving the report this takes seconds and
+// would otherwise freeze the window.
+#[tauri::command(async)]
 fn export_report(state: State<'_, Arc<RunState>>, app: AppHandle, path: PathBuf, generated_at: String, lang: Lang) -> CmdResult<()> {
     let last = state.last.lock().map_err(err)?;
     let run = last.as_ref().ok_or_else(|| Text::new("내보낼 비교 결과가 없습니다", "There are no results to export"))?;
@@ -249,7 +259,16 @@ fn export_report(state: State<'_, Arc<RunState>>, app: AppHandle, path: PathBuf,
         app_version: &version,
         lang,
     };
-    write_report(&path, &meta, &run.results, &run.summary).map_err(|e| e.text())
+    let write = |p: &Path| write_report(p, &meta, &run.results, &run.summary);
+    match run.read_engine {
+        ReadEngine::Builtin => write(&path),
+        // The files came out of Excel (possibly from DRM-protected documents), so
+        // the report goes back in through Excel: that way a company DRM agent sees
+        // an Excel save and can apply its policy, instead of SheetPair writing an
+        // unprotected file next to protected ones.
+        ReadEngine::Excel => excel::save_via_excel(&path, write),
+    }
+    .map_err(|e| e.text())
 }
 
 fn only_run_files() -> Text {
@@ -298,6 +317,8 @@ struct AppInfo {
     rustc: &'static str,
     commit: &'static str,
     debug_build: bool,
+    /// Whether "read files with Microsoft Excel" can work in this build (Windows).
+    excel_reader: bool,
     license_text: &'static str,
     config_dir: Option<String>,
 }
@@ -317,6 +338,7 @@ fn app_info(app: AppHandle) -> AppInfo {
         rustc: env!("BUILD_RUSTC"),
         commit: env!("BUILD_COMMIT"),
         debug_build: cfg!(debug_assertions),
+        excel_reader: excel::AVAILABLE,
         license_text: include_str!("../../LICENSE"),
         config_dir: app.path().app_config_dir().ok().map(|p| p.display().to_string()),
     }

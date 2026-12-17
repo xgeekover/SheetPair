@@ -33,7 +33,11 @@ export interface CompareOptions {
   fastPathIdenticalBytes: boolean;
   maxDiffsPerSheet: number;
   normalize: NormalizeOptions;
+  /** Who opens the files: SheetPair itself, or Microsoft Excel (Windows only, for DRM-protected files). */
+  readEngine: ReadEngine;
 }
+
+export type ReadEngine = "builtin" | "excel";
 
 export interface PairingOptions {
   extensions: string[];
@@ -189,6 +193,8 @@ export interface AppInfo {
   rustc: string;
   commit: string;
   debugBuild: boolean;
+  /** Whether "read files with Microsoft Excel" can work in this build (Windows). */
+  excelReader: boolean;
   licenseText: string;
   configDir: string | null;
 }

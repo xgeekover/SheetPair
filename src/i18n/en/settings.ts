@@ -44,6 +44,26 @@ export const settings: Dict = {
   "기록 보관 개수": "History size",
   "왼쪽 기록 목록에 남길 최근 비교 수입니다.": "Number of recent comparisons kept in the history list.",
 
+  // ── File reading (Microsoft Excel) ──
+  "파일 읽기": "File reading",
+  "파일을 SheetPair가 직접 읽을지, 설치된 Microsoft Excel로 읽을지 정합니다":
+    "Whether SheetPair reads files itself or through an installed Microsoft Excel",
+  "Microsoft Excel로 파일 읽기": "Read files with Microsoft Excel",
+  "회사 DRM으로 암호화되어 엑셀에서만 열리는 파일을 비교할 때 켭니다. 보이지 않는 엑셀이 파일을 읽기 전용으로 열고 셀 값만 가져옵니다.":
+    "Turn this on to compare files that company DRM encrypts so only Excel can open them. An invisible Excel opens each file read-only and SheetPair takes the cell values.",
+  "이 기능은 Excel이 설치된 Windows에서만 쓸 수 있습니다.": "This only works on Windows with Excel installed.",
+  "켜기 전에 알아 둘 점": "Before you turn it on",
+  "DRM 프로그램에 로그인한 상태여야 합니다. DRM이 엑셀 자동화를 막으면 그 파일은 오류로 표시됩니다.":
+    "You need to be signed in to your DRM program. If the DRM blocks Excel automation, that file shows as an error.",
+  "엑셀은 한 번에 한 파일씩 읽기 때문에 직접 읽을 때보다 느립니다.":
+    "Excel reads one file at a time, so this is slower than SheetPair's own reader.",
+  "보고서도 엑셀로 저장합니다. 회사 DRM 정책이 보고서에 적용되는지는 그 정책에 따라 다릅니다.":
+    "Reports are saved through Excel too. Whether your company's DRM policy applies to them depends on that policy.",
+  "SheetPair가 따로 띄운 엑셀만 쓰고 비교가 끝나면 닫습니다. 열어 둔 엑셀 창에는 영향이 없습니다.":
+    "SheetPair starts its own Excel and closes it when the comparison ends. Excel windows you have open are not touched.",
+  "회사 PC에서 쓰기 전에 사내 보안 규정에 맞는지 확인해 주세요.":
+    "Before using it on a work PC, check that it fits your company's security rules.",
+
   // ── Performance ──
   "동시에 비교할 파일 수": "Files compared in parallel",
   "0이면 CPU 코어 수에 맞춰 자동으로 정합니다 (최대 8). 메모리가 부족하면 줄이세요.":

@@ -2,6 +2,10 @@
 //!
 //! sheetpair-cli <A-folder> <B-folder> [--mode exact|unordered] [--header N] [--key col,...]
 //!       [--ignore col,...] [--recursive] [--report out.xlsx] [--json] [--options opts.json] [--lang ko|en]
+//!       [--excel]
+//!
+//! `--excel` (Windows only) reads the files through an installed Microsoft Excel, for
+//! files only Excel can open such as DRM-protected ones; the report is saved through Excel too.
 //!
 //! Messages and the report use `--lang`, or the system locale (LANG) when it is not given.
 
@@ -17,11 +21,13 @@ fn usage(lang: Lang) -> ExitCode {
     let msg = match lang {
         Lang::Ko => {
             "사용법: sheetpair-cli <A폴더> <B폴더> [--mode exact|unordered] [--header N] [--key 컬럼,...]\n\
-             \x20             [--ignore 컬럼,...] [--recursive] [--report out.xlsx] [--json] [--options opts.json] [--lang ko|en]"
+             \x20             [--ignore 컬럼,...] [--recursive] [--report out.xlsx] [--json] [--options opts.json] [--lang ko|en]\n\
+             \x20             [--excel]  (Windows: Microsoft Excel로 파일 읽기)"
         }
         Lang::En => {
             "Usage: sheetpair-cli <A-folder> <B-folder> [--mode exact|unordered] [--header N] [--key col,...]\n\
-             \x20      [--ignore col,...] [--recursive] [--report out.xlsx] [--json] [--options opts.json] [--lang ko|en]"
+             \x20      [--ignore col,...] [--recursive] [--report out.xlsx] [--json] [--options opts.json] [--lang ko|en]\n\
+             \x20      [--excel]  (Windows: read files with Microsoft Excel)"
         }
     };
     eprintln!("{msg}");
@@ -44,7 +50,7 @@ fn main() -> ExitCode {
     let mut pos = Vec::new();
     let mut o = CompareOptions::default();
     let mut po = PairingOptions::default();
-    let (mut report, mut json) = (None::<PathBuf>, false);
+    let (mut report, mut json, mut excel) = (None::<PathBuf>, false, false);
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
         let mut val = || it.next();
@@ -63,6 +69,7 @@ fn main() -> ExitCode {
             "--recursive" => po.recursive = true,
             "--report" => report = val().map(PathBuf::from),
             "--json" => json = true,
+            "--excel" => excel = true,
             "--lang" => {
                 if !matches!(val().as_deref(), Some("ko" | "en")) {
                     return usage(lang);
@@ -84,6 +91,10 @@ fn main() -> ExitCode {
         }
     }
     let [left, right] = pos.as_slice() else { return usage(lang) };
+    // After `--options`, so the flag wins whatever order they come in.
+    if excel {
+        o.read_engine = ReadEngine::Excel;
+    }
     let t0 = Instant::now();
     let pairing = match pair_folders(left, right, &po) {
         Ok(p) => p,
@@ -127,7 +138,12 @@ fn main() -> ExitCode {
             app_version: env!("CARGO_PKG_VERSION"),
             lang,
         };
-        if let Err(e) = write_report(&p, &meta, &results, &summary) {
+        let write = |path: &std::path::Path| write_report(path, &meta, &results, &summary);
+        let saved = match o.read_engine {
+            ReadEngine::Builtin => write(&p),
+            ReadEngine::Excel => excel::save_via_excel(&p, write),
+        };
+        if let Err(e) = saved {
             eprintln!("{}", e.text().get(lang));
             return ExitCode::from(2);
         }

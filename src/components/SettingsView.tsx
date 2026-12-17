@@ -2,7 +2,7 @@
 // Theme and language are the exception: they apply and persist the moment they change.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
-import { Database, Gauge, ListChecks, Settings2, SlidersHorizontal, FolderSearch } from "lucide-react";
+import { Database, FileLock2, Gauge, ListChecks, Settings2, SlidersHorizontal, FolderSearch } from "lucide-react";
 import { api, errorText } from "../api";
 import { useApp } from "../store";
 import { useT, type TFn } from "../i18n";
@@ -10,13 +10,14 @@ import type { AppSettings, LangSetting, ThemeSetting } from "../types";
 import { CompareRulesForm, NormalizeForm, PairingForm } from "./OptionForms";
 import { Button, Field, NumberInput, Select, Toggle, cx } from "./ui";
 
-type Section = "general" | "rules" | "normalize" | "pairing" | "performance" | "data";
+type Section = "general" | "rules" | "normalize" | "pairing" | "reading" | "performance" | "data";
 
 const sections = (t: TFn): { id: Section; label: string; icon: ReactNode; desc: string }[] => [
   { id: "general", label: t("일반"), icon: <Settings2 size={15} />, desc: t("화면 테마, 언어와 작업 편의 기능") },
   { id: "rules", label: t("비교 규칙"), icon: <ListChecks size={15} />, desc: t("새 비교의 기본 모드, 헤더, 키·제외 컬럼, 중복 행 처리") },
   { id: "normalize", label: t("값 정규화"), icon: <SlidersHorizontal size={15} />, desc: t("비교 전에 셀 값을 어떻게 맞출지 정합니다") },
   { id: "pairing", label: t("파일 매칭"), icon: <FolderSearch size={15} />, desc: t("두 폴더의 파일을 어떤 규칙으로 짝지을지 정합니다") },
+  { id: "reading", label: t("파일 읽기"), icon: <FileLock2 size={15} />, desc: t("파일을 SheetPair가 직접 읽을지, 설치된 Microsoft Excel로 읽을지 정합니다") },
   { id: "performance", label: t("성능"), icon: <Gauge size={15} />, desc: t("병렬 처리와 결과 표시 한도") },
   { id: "data", label: t("데이터"), icon: <Database size={15} />, desc: t("설정 파일 내보내기·가져오기, 초기화, 기록 삭제") },
 ];
@@ -31,6 +32,7 @@ export function SettingsView() {
   const [section, setSection] = useState<Section>("general");
   const [draft, setDraft] = useState<AppSettings | null>(settings ? structuredClone(settings) : null);
   const [configDir, setConfigDir] = useState<string | null>(null);
+  const [excelReader, setExcelReader] = useState(false);
   const { t, lang } = useT();
 
   // Pick up settings changed elsewhere (import, reset) when nothing is pending here.
@@ -48,7 +50,13 @@ export function SettingsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
   useEffect(() => {
-    api.appInfo().then((i) => setConfigDir(i.configDir)).catch(() => undefined);
+    api
+      .appInfo()
+      .then((i) => {
+        setConfigDir(i.configDir);
+        setExcelReader(i.excelReader);
+      })
+      .catch(() => undefined);
   }, []);
 
   if (!draft || !settings) return <div className="p-6 text-fg-3">{t("설정을 불러오지 못했습니다.")}</div>;
@@ -166,6 +174,35 @@ export function SettingsView() {
             )}
 
             {section === "pairing" && <PairingForm value={draft.pairing} onChange={(pairing) => set({ ...draft, pairing })} />}
+
+            {section === "reading" && (
+              <>
+                <Field
+                  label={t("Microsoft Excel로 파일 읽기")}
+                  hint={
+                    excelReader
+                      ? t("회사 DRM으로 암호화되어 엑셀에서만 열리는 파일을 비교할 때 켭니다. 보이지 않는 엑셀이 파일을 읽기 전용으로 열고 셀 값만 가져옵니다.")
+                      : t("이 기능은 Excel이 설치된 Windows에서만 쓸 수 있습니다.")
+                  }
+                >
+                  <Toggle
+                    checked={draft.compare.readEngine === "excel"}
+                    disabled={!excelReader && draft.compare.readEngine !== "excel"}
+                    onChange={(x) => set({ ...draft, compare: { ...draft.compare, readEngine: x ? "excel" : "builtin" } })}
+                  />
+                </Field>
+                <div className="mt-3 rounded-md border border-line bg-panel px-4 py-3 text-xs leading-relaxed text-fg-2">
+                  <div className="mb-1 font-medium text-fg">{t("켜기 전에 알아 둘 점")}</div>
+                  <ul className="list-disc space-y-1 pl-4">
+                    <li>{t("DRM 프로그램에 로그인한 상태여야 합니다. DRM이 엑셀 자동화를 막으면 그 파일은 오류로 표시됩니다.")}</li>
+                    <li>{t("엑셀은 한 번에 한 파일씩 읽기 때문에 직접 읽을 때보다 느립니다.")}</li>
+                    <li>{t("보고서도 엑셀로 저장합니다. 회사 DRM 정책이 보고서에 적용되는지는 그 정책에 따라 다릅니다.")}</li>
+                    <li>{t("SheetPair가 따로 띄운 엑셀만 쓰고 비교가 끝나면 닫습니다. 열어 둔 엑셀 창에는 영향이 없습니다.")}</li>
+                    <li>{t("회사 PC에서 쓰기 전에 사내 보안 규정에 맞는지 확인해 주세요.")}</li>
+                  </ul>
+                </div>
+              </>
+            )}
 
             {section === "performance" && (
               <>

@@ -21,7 +21,8 @@ It has a mode that treats rows as **matching even when their order differs**, fo
   - **Exact match**: rows are compared by position (row number). A different order is a difference.
 - Postman-style layout: icon rail and sidebar (files, history), tabs, a request bar (mode + folder A/B + Compare), option sub-tabs, a results panel and a status bar
 - Per-file detail: sheet list, stats, changed rows (changed cells highlighted), rows only in A or B, header differences
-- A separate **Settings page** (General, Compare rules, Value normalization, File matching, Performance, Data) with settings export and import
+- A separate **Settings page** (General, Compare rules, Value normalization, File matching, File reading, Performance, Data) with settings export and import
+- **Files protected by company DRM** (Windows): optionally read every file through an installed Microsoft Excel, see [below](#file-reading-windows-drm-protected-files)
 - **UI language Korean / English** and **theme Dark / Light / Follow system**, in Settings > General. Both apply immediately, without a restart; warnings and errors of results already on screen switch language too
 - **About** screen with version, build info, the license and open source notices (318 packages)
 - Export results to an Excel report (Summary / Sheets / Details), written in the current UI language
@@ -209,6 +210,21 @@ Shortcuts: `Ctrl/⌘ + Enter` compare, `Esc` cancel, `Ctrl/⌘ + ,` settings, `C
 | Values of different types | - | Number 100 and text `'100'` differ by default; the detail view shows the type |
 | Dates | - | Date only when the time is 0 (`2026-12-16`), otherwise to the second |
 
+#### File reading (Windows): DRM-protected files
+
+Some companies encrypt Office files with DRM so that only Excel can open them, while you are signed in to the DRM agent. SheetPair's own reader sees only encrypted bytes, and a file that looks like that gets a hint in its error message.
+
+Settings > File reading > **Read files with Microsoft Excel** (off by default, Windows with Excel installed) handles these files the way pywin32 scripts do:
+
+- SheetPair starts its own invisible Excel (it never touches Excel windows you have open), opens each file **read-only** with link updates and macros turned off, and takes the cell values (`Range.Value2`, with `Range.Value` telling which cells are dates). Excel is closed when the comparison ends, also after an error.
+- It doesn't decrypt or bypass anything: Excel opens the file through your DRM agent as usual. If the DRM refuses the file or blocks automation, that file shows as an error.
+- Files are read one at a time, so it is slower than the built-in reader.
+- Reports are saved through Excel too (written to a temporary file that is deleted right after, then saved by Excel as the file you chose), so your company's DRM can apply its policy to the report. Whether it does depends on that policy.
+- Password-protected files can't be opened in this mode either.
+- Check that this fits your company's security rules before using it on a work PC.
+
+On the CLI the same mode is `--excel`.
+
 #### Performance
 
 | Option | Default | Notes |
@@ -231,6 +247,7 @@ The same engine runs from the command line, for batch jobs or CI.
 cargo build --release -p sheetpair-core --bin sheetpair-cli
 sheetpair-cli <A-folder> <B-folder> [--mode exact|unordered] [--header N] [--key col,...]
       [--ignore col,...] [--recursive] [--report out.xlsx] [--json] [--options opts.json] [--lang ko|en]
+      [--excel]
 ```
 
 `--lang` sets the language of messages and the report; without it the system locale (`LANG`) is used. Exit codes: 0 all same, 1 differences, 2 error. `--options` takes the `compare` part of a JSON file made with settings export.
@@ -282,7 +299,8 @@ DB에서 `ORDER BY` 없이 뽑은 데이터처럼 **행 순서가 달라도 같�
   - **완전 동일**: 같은 위치(행 번호)의 행끼리 비교합니다. 순서가 다르면 불일치입니다.
 - Postman 스타일 화면: 왼쪽 아이콘 레일과 사이드바(파일 목록·기록), 탭, 요청 바(모드 선택 + A/B 폴더 + 비교 실행), 옵션 하위 탭, 결과 패널, 상태 바
 - 파일별 상세: 시트 목록, 통계, 변경된 행(바뀐 셀 강조), A에만/B에만 있는 행, 헤더 차이
-- 별도 **설정 페이지**(일반, 비교 규칙, 값 정규화, 파일 매칭, 성능, 데이터)와 설정 내보내기·가져오기
+- 별도 **설정 페이지**(일반, 비교 규칙, 값 정규화, 파일 매칭, 파일 읽기, 성능, 데이터)와 설정 내보내기·가져오기
+- **회사 DRM이 걸린 파일** (Windows): 설치된 Microsoft Excel로 파일을 읽는 모드를 켤 수 있습니다. [아래 설명](#파일-읽기-windows-drm-파일)
 - **정보(About)** 화면에서 버전, 빌드 정보, 라이선스, 오픈소스 고지(318개 패키지) 확인
 - **화면 언어 한국어 / English**, **테마 다크 / 라이트 / 시스템 설정 따르기**: 설정 > 일반에서 바꾸면 재시작 없이 바로 적용됩니다. 이미 표시된 결과의 경고·오류 문구도 함께 바뀝니다
 - 결과를 엑셀 보고서(요약 / 시트별 / 상세)로 저장. 보고서는 현재 화면 언어로 만들어집니다
@@ -470,6 +488,21 @@ Windows의 WebView2 오프라인 설치본과 NSIS/WiX 도구는 tauri-cli가 �
 | 타입이 다른 값 | - | 숫자 100 과 문자 `'100'` 은 기본적으로 다름. 상세 화면에 타입 표시 |
 | 날짜 | - | 시각이 0이면 날짜만 비교 (`2026-12-16`), 아니면 초까지 |
 
+#### 파일 읽기 (Windows): DRM 파일
+
+회사에 따라 DRM으로 오피스 파일을 암호화해서, DRM에 로그인한 상태의 엑셀에서만 열리게 합니다. SheetPair가 직접 읽으면 암호화된 내용만 보이고, 그런 파일로 보이면 오류 메시지에 안내가 붙습니다.
+
+설정 > 파일 읽기 > **Microsoft Excel로 파일 읽기** (기본값 꺼짐, Excel이 설치된 Windows)를 켜면 pywin32 스크립트와 같은 방식으로 읽습니다.
+
+- SheetPair가 보이지 않는 엑셀을 따로 띄우고(열어 둔 엑셀 창은 건드리지 않음), 파일을 **읽기 전용**으로 열어 링크 갱신과 매크로를 끈 채 셀 값만 가져옵니다 (`Range.Value2`, 날짜 여부는 `Range.Value`). 비교가 끝나면 오류가 나도 엑셀을 닫습니다.
+- 복호화하거나 우회하지 않습니다. 엑셀이 평소처럼 DRM 에이전트를 거쳐 파일을 엽니다. DRM이 파일이나 자동화를 막으면 그 파일은 오류로 표시됩니다.
+- 한 번에 한 파일씩 읽어서 직접 읽을 때보다 느립니다.
+- 보고서도 엑셀로 저장합니다 (임시 파일에 쓴 뒤 바로 지우고, 엑셀이 고른 위치에 다시 저장). 그래서 회사 DRM이 보고서에도 정책을 적용할 수 있습니다. 적용 여부는 그 정책에 따라 다릅니다.
+- 암호가 걸린 파일은 이 모드에서도 열 수 없습니다.
+- 회사 PC에서 쓰기 전에 사내 보안 규정에 맞는지 확인해 주세요.
+
+CLI에서는 `--excel` 옵션이 같은 모드입니다.
+
 #### 성능
 
 | 항목 | 기본값 | 설명 |
@@ -492,6 +525,7 @@ Windows의 WebView2 오프라인 설치본과 NSIS/WiX 도구는 tauri-cli가 �
 cargo build --release -p sheetpair-core --bin sheetpair-cli
 sheetpair-cli <A폴더> <B폴더> [--mode exact|unordered] [--header N] [--key 컬럼,...]
       [--ignore 컬럼,...] [--recursive] [--report out.xlsx] [--json] [--options opts.json] [--lang ko|en]
+      [--excel]
 ```
 
 출력 문구와 보고서 언어는 `--lang` 으로 정하고, 없으면 시스템 로캘(`LANG`)을 따릅니다. 종료 코드: 0 모두 일치, 1 차이 있음, 2 오류. `--options` 에는 설정 내보내기로 만든 JSON의 `compare` 부분 형식을 씁니다.

@@ -14,8 +14,10 @@ use std::time::Instant;
 
 use rayon::prelude::*;
 
+use crate::error::CompareError;
+use crate::excel;
 use crate::model::*;
-use crate::options::{CompareMode, CompareOptions, DuplicatePolicy, SheetMatch};
+use crate::options::{CompareMode, CompareOptions, DuplicatePolicy, ReadEngine, SheetMatch};
 use crate::pairing::same_bytes;
 use crate::reader::{col_index, col_letter, read_workbook, SheetData, WorkbookData};
 use crate::value::Cell;
@@ -29,6 +31,9 @@ const SIMILARITY_BUDGET: usize = 50_000_000;
 /// Compare every pair in parallel. `on_result` is called as each file
 /// finishes (from worker threads). Returns results in pair order and whether
 /// the run was cancelled (cancelled files are omitted).
+///
+/// With [`ReadEngine::Excel`] files are read one after another through a
+/// single Excel instance, whatever `parallelism` says.
 pub fn compare_all<F>(
     pairs: &[FilePair],
     o: &CompareOptions,
@@ -39,6 +44,21 @@ pub fn compare_all<F>(
 where
     F: Fn(&FileResult) + Sync,
 {
+    if o.read_engine == ReadEngine::Excel {
+        let out = excel::with_excel(|src| {
+            let mut out = Vec::with_capacity(pairs.len());
+            for p in pairs {
+                if cancel.load(Ordering::Relaxed) {
+                    break;
+                }
+                let r = compare_file_with(p, o, &mut |path| src.read(path, &o.normalize));
+                on_result(&r);
+                out.push(r);
+            }
+            out
+        });
+        return (out, cancel.load(Ordering::Relaxed));
+    }
     let run = || {
         pairs
             .par_iter()
@@ -60,7 +80,19 @@ where
     (out.into_iter().flatten().collect(), cancelled)
 }
 
+/// Compare one pair, reading the files with the engine `o.read_engine` names.
 pub fn compare_file(pair: &FilePair, o: &CompareOptions) -> FileResult {
+    match o.read_engine {
+        ReadEngine::Builtin => compare_file_with(pair, o, &mut |p| read_workbook(p, &o.normalize)),
+        ReadEngine::Excel => excel::with_excel(|src| compare_file_with(pair, o, &mut |p| src.read(p, &o.normalize))),
+    }
+}
+
+fn compare_file_with(
+    pair: &FilePair,
+    o: &CompareOptions,
+    read: &mut dyn FnMut(&Path) -> Result<WorkbookData, CompareError>,
+) -> FileResult {
     let t0 = Instant::now();
     let mut res = FileResult {
         key: pair.key.clone(),
@@ -79,8 +111,8 @@ pub fn compare_file(pair: &FilePair, o: &CompareOptions) -> FileResult {
             if o.fast_path_identical_bytes && same_bytes(lp, rp) {
                 res.identical_bytes = true;
             } else {
-                let lw = read_workbook(lp, &o.normalize);
-                let rw = read_workbook(rp, &o.normalize);
+                let lw = read(lp);
+                let rw = read(rp);
                 match (lw, rw) {
                     (Ok(lw), Ok(rw)) => {
                         res.sheets = compare_workbooks(&lw, &rw, o);
@@ -90,7 +122,12 @@ pub fn compare_file(pair: &FilePair, o: &CompareOptions) -> FileResult {
                     }
                     (Err(e), _) | (_, Err(e)) => {
                         res.status = Status::Error;
-                        res.error = Some(e.text());
+                        // Our own reader failing on a DRM-encrypted or password-protected
+                        // file gets a hint on what to do about it.
+                        res.error = Some(match o.read_engine {
+                            ReadEngine::Builtin => excel::error_with_hint(&e),
+                            ReadEngine::Excel => e.text(),
+                        });
                     }
                 }
             }
