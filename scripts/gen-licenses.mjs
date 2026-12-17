@@ -73,7 +73,12 @@ for (const [license, list] of Object.entries(npm)) {
 // ---------------------------------------------------------------- cargo (normal deps reachable from the app)
 const host = /host: (\S+)/.exec(run("rustc", ["-vV"]))?.[1];
 const metaArgs = ["metadata", "--format-version", "1", "--locked"];
-if (host) metaArgs.push("--filter-platform", process.env.TAURI_ENV_TARGET_TRIPLE || host);
+// Tauri passes the build target here. "universal-apple-darwin" is not a real rustc target:
+// it is the Apple Silicon and Intel builds glued together, so list the crates of both.
+const target = process.env.TAURI_ENV_TARGET_TRIPLE || host;
+const platforms =
+  target === "universal-apple-darwin" ? ["aarch64-apple-darwin", "x86_64-apple-darwin"] : target ? [target] : [];
+for (const p of platforms) metaArgs.push("--filter-platform", p);
 const meta = JSON.parse(run("cargo", metaArgs));
 const byId = new Map(meta.packages.map((p) => [p.id, p]));
 const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
